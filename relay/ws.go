@@ -2,7 +2,9 @@ package main
 
 import (
 	"errors"
+	"log"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +19,11 @@ var upgrader = websocket.Upgrader{
 }
 
 const maxFrame = 4 << 20
+
+var keyParam = regexp.MustCompile(`key=[^&\s"]+`)
+
+// scrubKey removes API keys from error text before it is logged or stored.
+func scrubKey(text string) string { return keyParam.ReplaceAllString(text, "key=***") }
 
 // serveLive relays one voice call. The upstream is dialled before the app's socket is
 // upgraded, so a rejected handshake (bad model, provider down) reaches the app as an HTTP status.
@@ -42,7 +49,8 @@ func (r *relay) serveLive(w http.ResponseWriter, req *http.Request, provider, mo
 		if response != nil {
 			status = response.StatusCode
 		}
-		record.Status, record.Error, record.DurationMS = status, "upstream handshake failed", time.Since(started).Milliseconds()
+		record.Status, record.Error, record.DurationMS = status, truncate("upstream handshake failed: "+scrubKey(err.Error()), 500), time.Since(started).Milliseconds()
+		log.Printf("live %s handshake failed (status %d): %s", provider, status, scrubKey(err.Error()))
 		r.finish(record)
 		writeProviderError(w, provider, status, "语音服务握手失败，请检查实时语音模型名称后重试。")
 		return

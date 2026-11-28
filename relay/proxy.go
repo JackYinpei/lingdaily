@@ -133,7 +133,7 @@ func (r *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 	kind, model := classify(provider, req)
 	if kind == "" {
-		writeProviderError(w, provider, http.StatusForbidden, "LingDaily 发放的 Key 不能调用这个接口。")
+		writeProviderError(w, provider, http.StatusForbidden, "这个 Key 不能调用该接口。")
 		return
 	}
 	realKey := r.cfg.geminiKey

@@ -29,7 +29,7 @@ type keyError struct {
 func (e *keyError) Error() string { return e.message }
 
 var (
-	errUnknownKey  = &keyError{http.StatusUnauthorized, "API Key 无效。请检查 LingDaily 发放的 Key 是否填写完整。"}
+	errUnknownKey  = &keyError{http.StatusUnauthorized, "API Key 无效。"}
 	errDisabledKey = &keyError{http.StatusForbidden, "这个 Key 已被停用。"}
 	errExpiredKey  = &keyError{http.StatusForbidden, "这个 Key 已过期。"}
 	errQuotaKey    = &keyError{http.StatusTooManyRequests, "这个 Key 的额度已用完。"}

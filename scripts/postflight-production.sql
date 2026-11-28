@@ -16,7 +16,11 @@ with acl_expectations(role_name, table_name, allowed_privileges) as (
     ('anon', 'ai_usage', array[]::text[]),
     ('authenticated', 'ai_usage', array['SELECT']),
     ('anon', 'user_ai_settings', array[]::text[]),
-    ('authenticated', 'user_ai_settings', array[]::text[])
+    ('authenticated', 'user_ai_settings', array[]::text[]),
+    ('anon', 'relay_keys', array[]::text[]),
+    ('authenticated', 'relay_keys', array[]::text[]),
+    ('anon', 'relay_requests', array[]::text[]),
+    ('authenticated', 'relay_requests', array[]::text[])
 ),
 acl_mismatches as (
   select expectation.role_name, expectation.table_name, permission.privilege_name
@@ -107,7 +111,9 @@ metrics as (
         'public.chat_history'::regclass,
         'public.scenarios'::regclass,
         'public.ai_usage'::regclass,
-        'public.user_ai_settings'::regclass
+        'public.user_ai_settings'::regclass,
+        'public.relay_keys'::regclass,
+        'public.relay_requests'::regclass
       )
         and relation.relrowsecurity
     ) as rls_enabled_tables,
@@ -197,7 +203,8 @@ metrics as (
       where function_row.oid in (
         to_regprocedure('public.claim_podcast_generation(text,boolean,uuid)'),
         to_regprocedure('public.save_chat_history(uuid,text,text,jsonb,jsonb,text,text,integer)'),
-        to_regprocedure('public.ai_usage_summary(timestamptz,uuid)')
+        to_regprocedure('public.ai_usage_summary(timestamptz,uuid)'),
+        to_regprocedure('public.relay_add_usage(uuid,bigint,bigint)')
       )
         and function_row.prosecdef
     ) as security_definer_rpcs,
@@ -233,12 +240,13 @@ cross join lateral (
     (case when invalid_chat_rows = 0 then 'PASS' else 'FAIL' end, 'invalid_chat_rows', invalid_chat_rows::text, '0'),
     (case when scenario_language_columns = 4 then 'PASS' else 'FAIL' end, 'scenario_language_columns', scenario_language_columns::text, '4'),
     (case when invalid_scenario_language_rows = 0 then 'PASS' else 'FAIL' end, 'invalid_scenario_language_rows', invalid_scenario_language_rows::text, '0'),
-    (case when rls_enabled_tables = 7 then 'PASS' else 'FAIL' end, 'rls_enabled_tables', rls_enabled_tables::text, '7'),
+    (case when rls_enabled_tables = 9 then 'PASS' else 'FAIL' end, 'rls_enabled_tables', rls_enabled_tables::text, '9'),
     (case when canonical_policies = 15 then 'PASS' else 'FAIL' end, 'canonical_policies', canonical_policies::text, '15'),
     (case when unexpected_policies = 0 then 'PASS' else 'FAIL' end, 'unexpected_policies', unexpected_policies::text, '0'),
     (case when table_acl_mismatches = 0 then 'PASS' else 'FAIL' end, 'anon_authenticated_table_acl_mismatches', table_acl_mismatches::text, '0'),
-    (case when security_definer_rpcs = 3 then 'PASS' else 'FAIL' end, 'security_definer_rpcs', security_definer_rpcs::text, '3'),
+    (case when security_definer_rpcs = 4 then 'PASS' else 'FAIL' end, 'security_definer_rpcs', security_definer_rpcs::text, '4'),
     (case when not has_function_privilege('authenticated', 'public.ai_usage_summary(timestamptz,uuid)', 'EXECUTE') then 'PASS' else 'FAIL' end, 'authenticated_cannot_call_usage_summary', has_function_privilege('authenticated', 'public.ai_usage_summary(timestamptz,uuid)', 'EXECUTE')::text, 'false'),
+    (case when not has_function_privilege('authenticated', 'public.relay_add_usage(uuid,bigint,bigint)', 'EXECUTE') then 'PASS' else 'FAIL' end, 'authenticated_cannot_add_relay_usage', has_function_privilege('authenticated', 'public.relay_add_usage(uuid,bigint,bigint)', 'EXECUTE')::text, 'false'),
     (case when practice_chat_constraints = 2 then 'PASS' else 'FAIL' end, 'practice_chat_constraints', practice_chat_constraints::text, '2'),
     (case when scenario_practice_plan_column = 1 then 'PASS' else 'FAIL' end, 'scenario_practice_plan_column', scenario_practice_plan_column::text, '1'),
     (case when canonical_triggers = 5 then 'PASS' else 'FAIL' end, 'canonical_triggers', canonical_triggers::text, '5'),

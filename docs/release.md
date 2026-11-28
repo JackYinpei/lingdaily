@@ -27,6 +27,21 @@ curl -s https://lingdaily.yasobi.xyz/api/ios/scenarios | python3 -c "import json
 
 部署任务的「Deploy to server」步骤几秒就失败、日志里有 `no space left on device`：服务器磁盘被历次部署留下的无标签旧镜像占满（流程为了回滚不自动清理）。登录服务器执行 `df -h /` 确认后，用 `docker image prune -f` 只删无标签镜像（保留正在运行的 `latest` 和带标签的回滚镜像），再推送一次 main 或重跑任务。
 
+### 东京中转（relay/）
+
+Go 服务，不随 main 自动部署。改了 `relay/` 后在本机交叉编译并安装（`install.sh` 首次会从服务器的 `~/lingdaily/.env` 生成 `/etc/ldrelay.env`，Key 不经过本机）：
+
+```bash
+cd relay && go test -race ./...
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /tmp/ldrelay .
+scp /tmp/ldrelay root@64.83.47.221:/tmp/ldrelay
+scp deploy/ldrelay.service root@64.83.47.221:/tmp/ldrelay.service
+scp deploy/install.sh root@64.83.47.221:/tmp/ldrelay-install.sh
+ssh root@64.83.47.221 'bash /tmp/ldrelay-install.sh && curl -s http://127.0.0.1:8090/relay/health'
+```
+
+nginx（`/etc/nginx/conf.d/generative.conf`，Certbot 管理 443）的 `location /` 把一切转给 `127.0.0.1:8090`。中转挂了会同时影响 App 和网页版的实时语音：`systemctl status ldrelay`、`journalctl -u ldrelay`；紧急回滚可恢复 `/root/lingdaily/backups/generative.conf.*` 里切换前的备份后 `nginx -t && systemctl reload nginx`。
+
 ## 2. iOS（App Store）
 
 ```bash

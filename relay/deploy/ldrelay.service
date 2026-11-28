@@ -1,0 +1,17 @@
+[Unit]
+Description=LingDaily relay (issued keys, Gemini/OpenAI forwarding)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/ldrelay.env
+ExecStart=/opt/ldrelay/ldrelay
+Restart=always
+RestartSec=2
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

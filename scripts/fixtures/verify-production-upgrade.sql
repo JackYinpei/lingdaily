@@ -187,7 +187,11 @@ begin
         ('authenticated', 'chat_history', array['SELECT', 'INSERT', 'UPDATE', 'DELETE']),
         ('authenticated', 'scenarios', array['SELECT', 'INSERT', 'UPDATE', 'DELETE']),
         ('anon', 'user_ai_settings', array[]::text[]),
-        ('authenticated', 'user_ai_settings', array[]::text[])
+        ('authenticated', 'user_ai_settings', array[]::text[]),
+        ('anon', 'relay_keys', array[]::text[]),
+        ('authenticated', 'relay_keys', array[]::text[]),
+        ('anon', 'relay_requests', array[]::text[]),
+        ('authenticated', 'relay_requests', array[]::text[])
     )
     select 1
     from acl_expectations expectation

@@ -133,7 +133,7 @@ fun APISettingsScreen(screen: Screen.APISettings) {
                         AppTextField(
                             value = config.apiKey,
                             onValueChange = { value -> updateCurrent { it.copy(apiKey = value) } },
-                            placeholder = "粘贴 ${provider.title} API Key",
+                            placeholder = "粘贴 LingDaily Key 或你的 ${provider.title} Key",
                             limit = 512,
                             keyboardOptions = KeyboardOptions(
                                 capitalization = KeyboardCapitalization.None,

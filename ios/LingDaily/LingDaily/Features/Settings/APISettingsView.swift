@@ -139,9 +139,9 @@ struct APISettingsView: View {
                 }
                 Group {
                     if revealsKey {
-                        TextField("粘贴 \(provider.title) API Key", text: binding(\.apiKey, limit: 512))
+                        TextField("粘贴 LingDaily Key 或你的 \(provider.title) Key", text: binding(\.apiKey, limit: 512))
                     } else {
-                        SecureField("粘贴 \(provider.title) API Key", text: binding(\.apiKey, limit: 512))
+                        SecureField("粘贴 LingDaily Key 或你的 \(provider.title) Key", text: binding(\.apiKey, limit: 512))
                     }
                 }
                 .textInputAutocapitalization(.never)

@@ -64,6 +64,7 @@ token，再直接连 Gemini WebSocket 或配置的 WebSocket 代理。
 | `app/api/ios/practice/`、`app/api/ios/scenario/`、`app/api/ios/live-token/` | 服务端代调 Gemini 的旧接口（逐句练习、新场景生成、受约束 Live 临时 token）。BYOK 版 iOS/Android 已不再调用，只为已安装的旧版本保留；同一套 prompt/schema 已移植到两端（`DirectAIProvider.swift`、`DirectAI.kt`），改 prompt 时两端和 `app/lib/ios/*.js` 要一起改 |
 | `app/api/ios/scenarios/`、`app/api/ios/today/` | 内置场景清单（公开、无模型调用，内容在 `app/lib/ios/scenarioCatalog.js`，上新无需发版；数组顺序即默认首页顺序，生活/学习/社交在前、职场在后；每个场景有 `tags`（兴趣 id，见 `app/lib/ios/interests.js`，App 按首次引导的选择排序）和 `cast`（2–3 个可「换个人」的角色，`cast[0]` 为默认；所有名字全清单唯一，各自在 `app/lib/ios/live.js` 固定音色）；`tags`/`cast` 不进会话快照与同步）；「今日」最新每日播客 + 按期共享生成一次的「聊聊这条新闻」场景（`app/lib/server/iosToday.js`，只用节目稿事实） |
 | `instrumentation.js`、`instrumentation-node.js` | 服务端启动钩子（Node 部分单独文件，不进 Edge bundle）：Supabase 在国内、服务器在东京，新建 TLS 约 250–360ms、复用约 85ms，故把 fetch 空闲连接保持 45s（数据库网关约 60s 断开）；仅 Node 自带 undici 6.x（Node 20）时生效，`undici` 依赖须与之同一大版本 |
+| `relay/`（Go，东京 systemd `ldrelay`） | 东京中转服务：nginx 把 `lingdailyapi-jp.yasobi.xyz` 全部转给 `127.0.0.1:8090`。`ld-` 开头的 Key 是管理员在网站 `/admin/relay` 生成发给学习者的：按 SHA-256 在 `relay_keys` 校验，检查停用/到期/token 额度/每分钟请求数，换成服务器上的真实 Gemini/OpenAI Key 转发，并把内容（练习文字、模型回复、语音通话双方字幕与工具调用，不含音频）和用量写入 `relay_requests`；同一个 Key 两家通用（`/openai/*` 走 OpenAI，其余走 Google）。其他 Key 是学习者自己的，原样透传、不记录。只放行 App 用到的接口（generateContent、Live、chat/completions、audio speech/transcriptions、models）。部署见 `docs/release.md`，环境变量在服务器 `/etc/ldrelay.env`（从 `~/lingdaily/.env` 生成，0600） |
 | `nginx/lingdaily-site.conf` | 主站 nginx 参考配置：HTTP/2、JSON/XML gzip、TLS 会话复用、上游 keepalive、8MB 请求体（iOS 同步）；不改应用行为，部署前 `nginx -t` |
 | `app/lib/ios/liveEndpoint.mjs`、`nginx/gemini-proxy.conf` | 东京中转 `lingdailyapi-jp.yasobi.xyz`：`/ws/`、`/v1beta/` 等转发 Google，`/openai/*` 转发 OpenAI（HTTP + Realtime WebSocket；不另开 `/v1/*`，以免和 Gemini 的 `/v1` 路径冲突）。线上配置在服务器 `/etc/nginx/conf.d/generative.conf`（Certbot 管理 443），本文件是其中 location 的参考；请求带用户自己的 Key，全部 location 关闭访问/错误日志。BYOK App 在接口地址留空时默认走这里（Gemini 用根地址，OpenAI 用 `/openai`），用户填了自己的地址才用他的 |
 | `ios/.../Core/Realtime/`、`Core/Network/LiveWebSocketClient.swift`、`Core/Audio/LiveAudioController.swift` | 原生 Live 编解码/字幕/有界待转录工具/generation/PCM（共享 LiveMicrophonePipeline 大缓冲拆分、静音批次失效、采集图重启与路由重排输出、opt-in有界数字诊断），URLSession WebSocket 与 AVAudioEngine；收到 setupComplete 才开采集，后台/中断需用户手动重连 |
@@ -375,6 +376,10 @@ iOS App 的 AI token 用量（仅 iOS）。文字类功能（practice/scenario/i
 
 BYOK 接口设置的云端副本（每用户一行）：`user_id`（auth.users FK，cascade，PK）、`encrypted_config`、`updated_at`。`encrypted_config` 是 `v1:<iv>:<tag>:<ciphertext>`，AES-256-GCM，密钥由 `AUTH_SECRET` 按用户 HKDF 派生（`app/lib/server/iosSync.js`），Postgres 里没有明文 Key；轮换 `AUTH_SECRET` 会使旧密文无法解密（服务端当作没有设置，下次设备上传时覆盖）。RLS 开启且没有 policy，anon/authenticated 无任何权限，只走 service_role。删除账号时一并删除。
 
+### `relay_keys` / `relay_requests`
+
+东京中转发放的 Key 与其调用记录（迁移 `202611280001_relay_gateway`）。`relay_keys` 只存 `key_hash`（SHA-256）和展示用 `key_prefix`，明文只在管理后台创建时显示一次；限制字段 `status`、`token_quota`（空=不限）、`rate_limit_per_minute`、`expires_at`，用量 `used_tokens`/`request_count` 由中转通过 service-role RPC `relay_add_usage` 原子累加。`relay_requests` 每次调用一行：provider、kind（text/live/speech/transcribe/models）、模型、状态、token、时长、请求内容（去掉系统提示与媒体）、回复、语音字幕 `transcript`；永久保存，删 Key 时级联删除。两表 RLS 开启无 policy，只走 service_role。
+
 ### `scenario_categories`
 
 生产旧库保留的历史分类表：`id`, unique `slug`, `name_zh/en/ja`, `icon`,
@@ -403,7 +408,7 @@ completed 只有 force 可重领，进行中租约超过 30 分钟可重领。
 
 ## 数据库迁移规则
 
-- 十个规范迁移必须按文件名顺序执行（`202610050001_native_practice_sync` 必须在 iOS 云同步代码上线前执行；未执行时同步接口返回 502，iOS 数据保留在本机等待重试。`202611260001_user_ai_settings` 未执行时同步照常，只是不保存接口设置）。
+- 十一个规范迁移必须按文件名顺序执行（`202610050001_native_practice_sync` 必须在 iOS 云同步代码上线前执行；未执行时同步接口返回 502，iOS 数据保留在本机等待重试。`202611260001_user_ai_settings` 未执行时同步照常，只是不保存接口设置）。
 - 每个 migration 自带 `BEGIN`/`COMMIT`。在 SQL Editor 必须整份执行，不得去掉事务
   边界或只运行局部；保护性异常必须回滚本文件此前的 DDL/DML。
 - 2026-07-11 生产 catalog 的合成等价 fixture 是

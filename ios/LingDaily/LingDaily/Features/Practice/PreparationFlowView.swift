@@ -21,6 +21,9 @@ struct PreparationFlowView: View {
     @AppStorage("preferVoicePractice") private var voiceMode = true
     @AppStorage(PracticeLevel.key) private var levelRaw = PracticeLevel.standard.rawValue
     @AppStorage(ReviewPicker.enabledKey) private var reviewEnabled = true
+    /// The voice the partner speaks with in a call; starts at 「我的 → 对方的声音」 or their own voice.
+    @State private var voice: PartnerVoice?
+    @StateObject private var preview = VoicePreviewController()
     @FocusState private var fieldFocused: Bool
 
     private var level: PracticeLevel { PracticeLevel(rawValue: levelRaw) ?? .standard }
@@ -28,6 +31,11 @@ struct PreparationFlowView: View {
     /// The scenario as it will be played: the chosen person, before the learner's persona edit.
     private var current: PracticeScenario { player.map { scenario.played(by: $0) } ?? scenario }
     private var cast: [PartnerCharacter] { catalog.cast(for: scenario.id) }
+    private var provider: AIProviderKind { aiSettings.settings.provider }
+    /// Until the learner picks one, the voice follows the person playing the partner.
+    private var shownVoice: PartnerVoice {
+        voice ?? PartnerVoice.preferred() ?? PartnerVoice.own(for: current.partner, provider: provider)
+    }
 
     init(scenario: PracticeScenario) {
         self.scenario = scenario
@@ -52,6 +60,8 @@ struct PreparationFlowView: View {
                             Text(Self.levelNote(level)).font(.caption).foregroundColor(Brand.secondary)
                         }
                         partner
+                        RehearsalVoicePicker(partner: current.partner, provider: provider,
+                                             selection: Binding(get: { shownVoice }, set: { voice = $0 }), preview: preview)
                         if reviewEnabled && !reviewItems.isEmpty { review }
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(alignment: .firstTextBaseline) {
@@ -114,11 +124,15 @@ struct PreparationFlowView: View {
         }
     }
 
-    private func start(voice: Bool) {
+    private func start(voice call: Bool) {
         fieldFocused = false
-        voiceMode = voice
+        // The sample's audio session must be gone before a call sets up its own.
+        preview.stop()
+        voiceMode = call
+        let stored = PartnerVoice.stored(shownVoice, partner: current.partner, provider: provider, preferred: PartnerVoice.preferred())
         session = PracticeSession(scenario: current.withPersona(persona), goal: goal, context: context, useAI: true,
-                                  level: level, temperament: temperament, reviewItems: reviewEnabled ? reviewItems : [])
+                                  level: level, temperament: temperament, reviewItems: reviewEnabled ? reviewItems : [],
+                                  voice: stored)
     }
 
     /// 对方的脾气: drag the partner around a two-axis pad.
@@ -171,6 +185,8 @@ struct PreparationFlowView: View {
                         let selected = person.partner == current.partner
                         Button {
                             guard !selected else { return }
+                            // Another person brings their own voice, unless the learner picked a different one.
+                            if voice == PartnerVoice.own(for: current.partner, provider: provider) { voice = nil }
                             withAnimation(.easeOut(duration: 0.2)) {
                                 player = person
                                 persona = person.persona

@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.qcy.lingdaily.core.model.prefix
+import com.qcy.lingdaily.core.network.PartnerVoice
 import com.qcy.lingdaily.core.network.PracticeNetworkException
 import com.qcy.lingdaily.core.network.PracticeServing
 
@@ -218,8 +219,9 @@ class SpeechController(
 
     // ---- Read-aloud ----
 
-    /** Reads `text` aloud; `partner` picks the voice that person has in a voice call. */
-    fun speak(text: String, partner: String? = null) {
+    /** Reads `text` aloud; `voice` is the partner's call voice, used if the device has no English TTS. */
+    fun speak(text: String, voice: PartnerVoice? = null) {
+        val chosen = voice ?: PartnerVoice.own(null)
         stopAll()
         pausePodcast()
         errorMessage = null
@@ -231,8 +233,8 @@ class SpeechController(
             try {
                 if (speakWithLocalTts(line, current)) return@launch
                 if (speaking != current) return@launch
-                val file = withContext(Dispatchers.IO) { cached(line, partner) }
-                    ?: api.speech(line, partner).let { audio -> withContext(Dispatchers.IO) { store(line, partner, audio) } }
+                val file = withContext(Dispatchers.IO) { cached(line, chosen.id) }
+                    ?: api.speech(line, chosen).let { audio -> withContext(Dispatchers.IO) { store(line, chosen.id, audio) } }
                 if (speaking != current) return@launch
                 play(file, current)
             } catch (error: CancellationException) {
@@ -383,8 +385,8 @@ class SpeechController(
         if (audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focusRequest = request
     }
 
-    private fun cacheKey(text: String, partner: String?): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest("${partner.orEmpty()}\u0000$text".toByteArray())
+    private fun cacheKey(text: String, voice: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest("voice:$voice\u0000$text".toByteArray())
         return digest.joinToString("") { "%02x".format(it) }.take(40)
     }
 
@@ -393,8 +395,8 @@ class SpeechController(
             && audio[0] == 'R'.code.toByte() && audio[1] == 'I'.code.toByte()
             && audio[2] == 'F'.code.toByte() && audio[3] == 'F'.code.toByte()
 
-    private fun cached(text: String, partner: String?): File? {
-        val stem = cacheKey(text, partner)
+    private fun cached(text: String, voice: String): File? {
+        val stem = cacheKey(text, voice)
         for (ext in listOf("wav", "mp3")) {
             val candidate = File(cache, "$stem.$ext")
             if (candidate.isFile && candidate.length() > 0) {
@@ -405,10 +407,10 @@ class SpeechController(
         return null
     }
 
-    private fun store(text: String, partner: String?, audio: ByteArray): File {
+    private fun store(text: String, voice: String, audio: ByteArray): File {
         cache.mkdirs()
         val ext = if (isWav(audio)) "wav" else "mp3"
-        val file = File(cache, "${cacheKey(text, partner)}.$ext")
+        val file = File(cache, "${cacheKey(text, voice)}.$ext")
         val temporary = File(cache, "${file.name}.tmp")
         temporary.writeBytes(audio)
         if (!temporary.renameTo(file)) {

@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import com.qcy.lingdaily.core.network.PartnerVoice
 import com.qcy.lingdaily.core.realtime.LiveCorrectionMatcher
 
 @Serializable
@@ -209,6 +210,11 @@ data class PracticeSession(
     val temperament: PartnerTemperament? = null,
     /** Post-conversation suggestions. */
     val sentenceReviews: List<SentenceReviewRecord>? = null,
+    /**
+     * The `PartnerVoice` id picked for this rehearsal; null is the preference or the partner's own voice.
+     * A string so a voice from a newer app never breaks decoding.
+     */
+    val voice: String? = null,
 ) {
     @Serializable
     enum class Phase {
@@ -497,7 +503,7 @@ data class PracticeSession(
             scenario: PracticeScenario, goal: String = "", context: String = "", useAI: Boolean = false,
             level: PracticeLevel = PracticeLevel.STANDARD, attitude: PracticeAttitude = PracticeAttitude.NATURAL,
             temperament: PartnerTemperament = PartnerTemperament.scenario,
-            reviewItems: List<ReviewTarget> = emptyList(), now: Long = nowMillis(),
+            reviewItems: List<ReviewTarget> = emptyList(), voice: String? = null, now: Long = nowMillis(),
         ): PracticeSession {
             require(scenario.steps.isNotEmpty())
             return PracticeSession(
@@ -512,6 +518,7 @@ data class PracticeSession(
                 attitude = attitude.takeIf { it != PracticeAttitude.NATURAL }?.raw,
                 temperament = temperament.takeIf { !it.isScenario },
                 reviewItems = reviewItems.take(3).ifEmpty { null },
+                voice = PartnerVoice.withId(voice)?.id,
             )
         }
     }

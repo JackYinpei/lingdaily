@@ -11,6 +11,8 @@ struct PracticeSummaryView: View {
     let session: PracticeSession
     /// 再练一次 straight from here; nil where the page only reviews a past rehearsal.
     var onRestart: (() -> Void)? = nil
+    /// The rehearsal has just been finished here, so the 零母语 seal is pressed on with its animation.
+    var celebrates = false
     let onClose: () -> Void
 
     private var newWords: [AILearningItem] { session.collectedItems }
@@ -40,6 +42,10 @@ struct PracticeSummaryView: View {
                 .padding(22).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Brand.tone(session.scenario.id))
                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                ZeroNativeCard(session: session, among: store.archive.sessions, celebrates: celebrates)
+                    .id(session.id)
+                ChineseSpotsSection(score: NativeLanguageScore(session: reviewedSession), lines: reviewedSession.summaryLines,
+                                    reviewing: reviewing, hasTextModel: hasTextModel)
                 if !reused.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("这次你用上了").font(.headline).foregroundColor(Brand.ink)
@@ -133,7 +139,7 @@ struct PracticeSummaryView: View {
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("\(line.goal) · 你说的").font(.caption).foregroundColor(Brand.secondary)
-                Text(line.original).font(Brand.english(.title3)).foregroundColor(Brand.ink)
+                chineseMarked(line.original, font: Brand.english(.title3))
                     .lineSpacing(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 if !line.isOwnWords {
                     Text("更自然的说法").font(.caption.weight(.medium)).foregroundColor(Brand.accent).padding(.top, 6)

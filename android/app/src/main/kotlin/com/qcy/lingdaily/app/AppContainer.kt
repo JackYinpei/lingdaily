@@ -12,6 +12,7 @@ import com.qcy.lingdaily.core.audio.PodcastPlayer
 import com.qcy.lingdaily.core.audio.SpeechController
 import com.qcy.lingdaily.core.model.PracticeStats
 import com.qcy.lingdaily.core.network.AISettingsVault
+import com.qcy.lingdaily.core.network.PartnerVoice
 import com.qcy.lingdaily.core.network.PracticeApiClient
 import com.qcy.lingdaily.core.network.SessionVault
 import com.qcy.lingdaily.core.persistence.SyncLedgerFile
@@ -37,6 +38,7 @@ class AppContainer(context: Context) {
         accountSession = { account.session },
         aiSettings = { aiSettings.settings },
         pauseMs = { settings.livePauseMs },
+        preferredVoice = { PartnerVoice.withId(settings.partnerVoice) },
         // Both can be reported from a request that finishes after its screen is gone.
         onSessionRejected = { scope.launch { account.signOut() } },
     ).also { account.api = it }

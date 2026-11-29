@@ -15,6 +15,8 @@ struct SettingsView: View {
     @State private var showingAccountData = false
     @State private var showingAPISettings = false
     @State private var editingInterests = false
+    @State private var showingVoices = false
+    @AppStorage(PartnerVoice.preferenceKey) private var partnerVoiceID = ""
     @AppStorage(LearnerInterests.key) private var interestsRaw = ""
 
     /// The picked labels, or what choosing does.
@@ -22,6 +24,11 @@ struct SettingsView: View {
         let picks = Set(LearnerInterests.picks(from: interestsRaw))
         let labels = (LearnerInterest.goals + LearnerInterest.fears).filter { picks.contains($0.id) }.map(\.label)
         return labels.isEmpty ? "选一选你想练的场合，首页按它排序" : labels.joined(separator: " · ")
+    }
+
+    private var voiceSummary: String {
+        guard let voice = PartnerVoice.with(id: partnerVoiceID) else { return "跟随角色" }
+        return voice.name(for: aiSettings.settings.provider)
     }
 
     private var apiSummary: String {
@@ -91,6 +98,17 @@ struct SettingsView: View {
                             .pickerStyle(.menu).tint(Brand.secondary)
                             .accessibilityIdentifier("live-pause")
                         }
+                        Brand.line.frame(height: 1)
+                        Button { showingVoices = true } label: {
+                            HStack(spacing: 12) {
+                                Text("对方的声音").font(.subheadline).foregroundColor(Brand.ink)
+                                Spacer(minLength: 8)
+                                Text(voiceSummary).font(.subheadline).foregroundColor(Brand.secondary).lineLimit(1)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundColor(Brand.secondary)
+                            }.frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("partner-voice")
                     }.surfaceCard()
 
                     Button { editingInterests = true } label: {
@@ -125,6 +143,7 @@ struct SettingsView: View {
         }
         .pushDestination(isPresented: $showingAPISettings) { APISettingsView() }
         .pushDestination(isPresented: $editingInterests) { InterestOnboardingView(editing: true) }
+        .pushDestination(isPresented: $showingVoices) { VoiceSettingsView() }
         .alert("还有内容没同步", isPresented: $unsyncedOnSignOut) {
             Button("仍然退出", role: .destructive) { finishSignOut() }
             Button("取消", role: .cancel) {}

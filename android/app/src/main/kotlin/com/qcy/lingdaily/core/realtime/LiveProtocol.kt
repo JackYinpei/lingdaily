@@ -27,6 +27,7 @@ import com.qcy.lingdaily.core.model.SavedExpression
 import com.qcy.lingdaily.core.model.prefix
 import com.qcy.lingdaily.core.network.AIProviderKind
 import com.qcy.lingdaily.core.network.DirectAI
+import com.qcy.lingdaily.core.network.VoiceSample
 
 @Serializable
 data class LiveTokenRequest(
@@ -66,6 +67,8 @@ data class LiveConnectionConfig(
     val geminiVoice: String,
     val openAIVoice: String,
     val pauseMs: Int,
+    /** 试听: set up only to say `VoiceSample.LINE` (no tools, no microphone). */
+    val sample: Boolean = false,
 ) {
     fun webSocketURL(): String = try {
         when (provider) {
@@ -282,6 +285,28 @@ object LiveCodec {
         }.toString()
     }
 
+    /** 试听 setup: the chosen voice and a one-line instruction; no tools and no microphone. */
+    fun sampleSetup(model: String, voiceName: String): String {
+        val cleanModel = model.trim().removePrefix("models/")
+        if (cleanModel.isEmpty()) throw LiveProtocolException.invalid()
+        return buildJsonObject {
+            putJsonObject("setup") {
+                put("model", "models/$cleanModel")
+                putJsonObject("generationConfig") {
+                    putJsonArray("responseModalities") { add(JsonPrimitive("AUDIO")) }
+                    putJsonObject("speechConfig") {
+                        putJsonObject("voiceConfig") {
+                            putJsonObject("prebuiltVoiceConfig") { put("voiceName", voiceName) }
+                        }
+                    }
+                }
+                putJsonObject("systemInstruction") {
+                    putJsonArray("parts") { add(buildJsonObject { put("text", VoiceSample.INSTRUCTION) }) }
+                }
+            }
+        }.toString()
+    }
+
     fun audio(pcm: ByteArray): String {
         if (pcm.isEmpty() || pcm.size > 3200 || pcm.size % 2 != 0) throw LiveProtocolException.invalid()
         return buildJsonObject {
@@ -432,6 +457,24 @@ object OpenAIRealtimeCodec {
             }
             put("tools", TOOLS)
             put("tool_choice", "auto")
+        }
+    }.toString()
+
+    fun sampleSessionUpdate(voice: String): String = buildJsonObject {
+        put("type", "session.update")
+        putJsonObject("session") {
+            put("type", "realtime")
+            putJsonArray("output_modalities") { add(JsonPrimitive("audio")) }
+            put("instructions", VoiceSample.INSTRUCTION)
+            putJsonObject("audio") {
+                putJsonObject("output") {
+                    putJsonObject("format") {
+                        put("type", "audio/pcm")
+                        put("rate", 24000)
+                    }
+                    put("voice", voice)
+                }
+            }
         }
     }.toString()
 

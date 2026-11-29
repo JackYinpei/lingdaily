@@ -58,6 +58,7 @@ import com.qcy.lingdaily.core.model.PracticeLevel
 import com.qcy.lingdaily.core.model.PracticeScenario
 import com.qcy.lingdaily.core.model.PracticeSession
 import com.qcy.lingdaily.core.model.ReviewPicker
+import com.qcy.lingdaily.core.network.PartnerVoice
 import com.qcy.lingdaily.ui.AppIcons
 import com.qcy.lingdaily.ui.AppTextField
 import com.qcy.lingdaily.ui.Avatar
@@ -93,6 +94,11 @@ fun PreparationScreen(screen: Screen.Preparation) {
     val focus = LocalFocusManager.current
     val level = PracticeLevel.from(settings.practiceLevel) ?: PracticeLevel.STANDARD
     val temperament = PartnerTemperament.at(state.padX.toDouble(), state.padY.toDouble())
+    val provider = app.aiSettings.settings.provider
+    val preferredVoice = PartnerVoice.withId(settings.partnerVoice)
+    // Until the learner picks one, the voice follows the person playing the partner.
+    val voice = PartnerVoice.withId(state.voice) ?: preferredVoice ?: PartnerVoice.own(scenario.partner)
+    val preview = rememberVoicePreview()
 
     LaunchedEffect(Unit) {
         if (state.reviewItems.isEmpty()) state.reviewItems = ReviewPicker.pick(app.store.archive, scenario)
@@ -104,19 +110,22 @@ fun PreparationScreen(screen: Screen.Preparation) {
             val aiSettings = app.aiSettings.settings
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (aiSettings.isAnyConfigured) {
-                    fun start(voice: Boolean) {
+                    fun start(call: Boolean) {
                         focus.clearFocus()
-                        val configured = if (voice) aiSettings.resolvedVoice != null else aiSettings.resolvedText != null
+                        val configured = if (call) aiSettings.resolvedVoice != null else aiSettings.resolvedText != null
                         if (!configured) {
                             navigator.push(Screen.APISettings())
                             return
                         }
-                        settings.preferVoicePractice = voice
+                        // The sample's audio focus must be gone before a call takes its own.
+                        preview.stop()
+                        settings.preferVoicePractice = call
                         val session = PracticeSession.start(scenario.withPersona(state.persona), goal = state.goal, context = state.context,
                             useAI = true, level = level, temperament = temperament,
-                            reviewItems = if (settings.reviewWordsInPractice) state.reviewItems else emptyList())
+                            reviewItems = if (settings.reviewWordsInPractice) state.reviewItems else emptyList(),
+                            voice = PartnerVoice.stored(voice, scenario.partner, preferredVoice))
                         // Leaving the conversation goes back to where this page was opened from.
-                        navigator.replaceTop(Screen.Conversation(session, voiceMode = voice, autoStartVoice = voice))
+                        navigator.replaceTop(Screen.Conversation(session, voiceMode = call, autoStartVoice = call))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         SolidButton("文字对话", modifier = Modifier.weight(1f).testTag("start-text"), onClick = { start(false) })
@@ -132,6 +141,8 @@ fun PreparationScreen(screen: Screen.Preparation) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 SceneHeader(scenario, state.persona)
                 if (cast.size > 1) CastPicker(screen.scenario, cast, selected = scenario.partner) { person ->
+                    // Another person brings their own voice, unless the learner picked a different one.
+                    if (state.voice == PartnerVoice.own(scenario.partner).id) state.voice = null
                     state.player = person
                     state.persona = person.persona
                     state.editsPersona = false
@@ -144,6 +155,7 @@ fun PreparationScreen(screen: Screen.Preparation) {
                     Text(levelNote(level), style = Type.caption, color = colors.secondary)
                 }
                 PartnerSection(scenario, state, temperament)
+                RehearsalVoicePicker(scenario.partner, provider, voice, preview) { state.voice = it.id }
                 if (settings.reviewWordsInPractice && state.reviewItems.isNotEmpty()) {
                     // "三个词回来找你": words from 词库 the partner will make room for.
                     Column(Modifier.testTag("review-words"), verticalArrangement = Arrangement.spacedBy(10.dp)) {

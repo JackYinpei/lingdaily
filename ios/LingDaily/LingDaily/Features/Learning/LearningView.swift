@@ -281,7 +281,8 @@ struct SessionDetailView: View {
                     speech.stopAll()
                     activeSession = startsNew
                         ? PracticeSession(scenario: session.scenario, goal: session.personalGoal, context: session.context, useAI: true,
-                                          attitude: session.partnerAttitude, temperament: session.partnerTemperament)
+                                          attitude: session.partnerAttitude, temperament: session.partnerTemperament,
+                                          voice: session.voice)
                         : session
                 }
                 .buttonStyle(SolidButtonStyle()).accessibilityIdentifier("resume-rehearsal")

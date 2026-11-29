@@ -123,6 +123,8 @@ fun ConversationScreen(screen: Screen.Conversation) {
     var inputFocused by remember { mutableStateOf(false) }
     val inputFocus = remember { FocusRequester() }
     val exit = remember { object { var saved = false } }
+    // Opened on a rehearsal that was already finished: its summary is shown, not celebrated again.
+    var openedFinished by remember { mutableStateOf(initial.phase == PracticeSession.Phase.COMPLETED) }
 
     val session = model.session
     val inCall = live.state != LivePracticeController.State.DISCONNECTED
@@ -130,7 +132,7 @@ fun ConversationScreen(screen: Screen.Conversation) {
     val showsSummary = completed && !inCall
     val practiceStep = session.suggestedStep ?: session.step
     // Read aloud in the voice this partner has in a call.
-    val onListen: ((String) -> Unit)? = if (voiceMode) null else ({ text -> speech.speak(text, session.scenario.partner) })
+    val onListen: ((String) -> Unit)? = if (voiceMode) null else ({ text -> speech.speak(text, app.api.voiceFor(session)) })
 
     fun saveAndStop() {
         if (exit.saved) return
@@ -163,6 +165,7 @@ fun ConversationScreen(screen: Screen.Conversation) {
         draft = ""
         hintLevel = 0
         exit.saved = false
+        openedFinished = false
         model.restart(if (settings.reviewWordsInPractice) ReviewPicker.pick(store.archive, model.session.scenario) else emptyList())
         if (voiceMode) live.start(model) else model.requestPending()
     }
@@ -267,7 +270,7 @@ fun ConversationScreen(screen: Screen.Conversation) {
         spoken.count = messageCount
         val last = session.messages.lastOrNull()
         if (isNew && !voiceMode && settings.autoReadReplies && last?.role == PracticeMessage.Role.PARTNER
-            && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) speech.speak(last.text, session.scenario.partner)
+            && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) speech.speak(last.text, app.api.voiceFor(session))
     }
 
     ScreenScaffold(
@@ -382,7 +385,7 @@ fun ConversationScreen(screen: Screen.Conversation) {
         },
     ) {
         if (showsSummary) {
-            SummaryContent(session)
+            SummaryContent(session, celebrates = !openedFinished)
             return@ScreenScaffold
         }
         val listState = rememberLazyListState()

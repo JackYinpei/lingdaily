@@ -96,7 +96,7 @@ class PracticeViewModel(
         errorMessage = null
         session = PracticeSession.start(session.scenario, goal = session.personalGoal, context = session.context, useAI = true,
             level = session.practiceLevel, attitude = session.partnerAttitude, temperament = session.partnerTemperament,
-            reviewItems = reviewItems)
+            reviewItems = reviewItems, voice = session.voice)
     }
 
     fun keepDraft(text: String) {

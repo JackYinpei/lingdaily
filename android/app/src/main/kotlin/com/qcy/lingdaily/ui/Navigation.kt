@@ -34,6 +34,9 @@ class PreparationState(scenario: PracticeScenario) {
 
     /** Who plays the partner this time (「换个人」); null keeps the scenario's own partner. */
     var player by mutableStateOf<PartnerCharacter?>(null)
+
+    /** The `PartnerVoice` id the learner tapped; null follows 「对方的声音」 or the partner's own voice. */
+    var voice by mutableStateOf<String?>(null)
 }
 
 class ComposerState {
@@ -81,6 +84,8 @@ sealed class Screen {
     class Interests : Screen()
     class AccountData : Screen()
     class APISettings : Screen()
+    /** 「我的 → 对方的声音」. */
+    class Voices : Screen()
 }
 
 /** The stack of pages above the tabs. Pushing and popping slide horizontally. */

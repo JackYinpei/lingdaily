@@ -149,10 +149,13 @@ struct PracticeSession: Codable, Equatable, Identifiable {
     private(set) var temperament: PartnerTemperament? = nil
     /// Post-conversation suggestions; optional so pre-feature archives still decode.
     private(set) var sentenceReviews: [SentenceReviewRecord]? = nil
+    /// The `PartnerVoice` id picked for this rehearsal; nil is the preference or the partner's own voice.
+    /// A string so a voice from a newer app never breaks decoding.
+    private(set) var voice: String? = nil
 
     init(scenario: PracticeScenario, goal: String = "", context: String = "", useAI: Bool = false,
          level: PracticeLevel = .standard, attitude: PracticeAttitude = .natural, temperament: PartnerTemperament = .scenario,
-         reviewItems: [ReviewTarget] = [], now: Date = Date()) {
+         reviewItems: [ReviewTarget] = [], voice: String? = nil, now: Date = Date()) {
         precondition(!scenario.steps.isEmpty)
         id = UUID()
         self.scenario = scenario
@@ -169,6 +172,7 @@ struct PracticeSession: Codable, Equatable, Identifiable {
         self.attitude = attitude == .natural ? nil : attitude.rawValue
         self.temperament = temperament.isScenario ? nil : temperament
         self.reviewItems = reviewItems.isEmpty ? nil : Array(reviewItems.prefix(3))
+        self.voice = PartnerVoice.with(id: voice)?.id
     }
 
     var practiceLevel: PracticeLevel { level.flatMap(PracticeLevel.init(rawValue:)) ?? .standard }

@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import com.qcy.lingdaily.core.model.NativeLanguageScore
 import com.qcy.lingdaily.core.model.PracticeSession
 import com.qcy.lingdaily.core.model.SummaryLine
 import com.qcy.lingdaily.core.model.learnerMessages
@@ -71,11 +72,12 @@ fun SummaryActions(onRestart: (() -> Unit)?, onClose: () -> Unit) {
 }
 
 /**
- * What the learner takes away: facts about the rehearsal, every sentence they said with a
- * more natural version where there is one, and the words that went into 词库.
+ * What the learner takes away: facts about the rehearsal, its 零母语 score, every sentence they
+ * said with a more natural version where there is one, and the words that went into 词库.
+ * `celebrates` is set right after the rehearsal is finished, so the seal is pressed on with its animation.
  */
 @Composable
-fun ColumnScope.SummaryContent(session: PracticeSession) {
+fun ColumnScope.SummaryContent(session: PracticeSession, celebrates: Boolean = false) {
     val app = LocalApp.current
     val store = app.store
     val account = app.account
@@ -134,6 +136,8 @@ fun ColumnScope.SummaryContent(session: PracticeSession) {
                 Text("和 ${session.scenario.partner} 的这场对话，\n你说完了。", style = Type.title, color = colors.ink)
                 Text(facts, style = Type.subheadline, color = colors.inkOnTone)
             }
+            ZeroNativeCard(session, store.archive.sessions, celebrates)
+            ChineseSpotsSection(NativeLanguageScore(reviewed), lines, reviewing, hasTextModel)
             if (reused.isNotEmpty()) {
                 Column(Modifier.semantics(mergeDescendants = true) {}.testTag("summary-reused"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("这次你用上了", style = Type.headline, color = colors.ink)
@@ -184,7 +188,7 @@ private fun Takeaway(line: SummaryLine, source: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("${line.goal} · 你说的", style = Type.caption, color = colors.secondary)
-                SelectionContainer { Text(line.original, style = Type.english(Type.title3), color = colors.ink) }
+                SelectionContainer { Text(chineseMarked(line.original), style = Type.english(Type.title3), color = colors.ink) }
                 if (!line.isOwnWords) {
                     Text("更自然的说法", style = Type.caption.medium, color = colors.accent, modifier = Modifier.padding(top = 6.dp))
                     SelectionContainer { Text(line.text, style = Type.english(Type.title3), color = colors.ink) }

@@ -328,7 +328,7 @@ fun SessionDetailScreen(screen: Screen.SessionDetail) {
                     speech.stopAll()
                     navigator.push(Screen.Conversation(
                         if (startsNew) PracticeSession.start(session.scenario, goal = session.personalGoal, context = session.context, useAI = true,
-                            attitude = session.partnerAttitude, temperament = session.partnerTemperament)
+                            attitude = session.partnerAttitude, temperament = session.partnerTemperament, voice = session.voice)
                         else session))
                 })
                 if (session.phase == PracticeSession.Phase.COMPLETED) {
@@ -366,9 +366,9 @@ fun SessionDetailScreen(screen: Screen.SessionDetail) {
                                     latest.applyTranslation(text, message.id)?.let(store::save)
                                 }
                             },
-                            onListen = { speech.speak(it, session.scenario.partner) })
+                            onListen = { speech.speak(it, app.api.voiceFor(session)) })
                         session.feedback(message.id)?.let { feedback ->
-                            FeedbackNote(feedback, session.scenario.title, { speech.speak(it, session.scenario.partner) }, meaningLoading = message.id in meanings.loading) {
+                            FeedbackNote(feedback, session.scenario.title, { speech.speak(it, app.api.voiceFor(session)) }, meaningLoading = message.id in meanings.loading) {
                                 meanings.fill(message.id, feedback.revised) { meaning ->
                                     val latest = store.archive.sessions.firstOrNull { it.id == session.id } ?: session
                                     latest.applyFeedbackMeaning(meaning, message.id)?.let(store::save)

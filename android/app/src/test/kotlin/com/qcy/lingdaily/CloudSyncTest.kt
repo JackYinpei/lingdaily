@@ -263,6 +263,8 @@ class CloudSyncTest {
         assertEquals(-1, text.partnerTemperament.emotion)
         assertEquals(listOf("scratch"), text.collectedItems.map { it.text })
         assertEquals("deposit", text.reviewItems?.single()?.text)
+        assertEquals("Charon", text.voice)
+        assertNull(live.voice)
         // Still a usable rehearsal here: the pending request the server expects next.
         assertEquals(com.qcy.lingdaily.core.model.AIPracticeAction.ADVANCE, text.pendingAIRequest?.action)
 

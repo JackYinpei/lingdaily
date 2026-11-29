@@ -130,6 +130,7 @@ fun LingDailyRoot(app: AppContainer) {
                             is Screen.AccountData -> AccountDataScreen(screen)
                             is Screen.Interests -> InterestsScreen(screen)
                             is Screen.APISettings -> APISettingsScreen(screen)
+                            is Screen.Voices -> com.qcy.lingdaily.ui.practice.VoiceSettingsScreen(screen)
                         }
                     }
                 }

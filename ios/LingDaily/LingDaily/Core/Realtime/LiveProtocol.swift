@@ -32,7 +32,8 @@ struct LiveConnectionSpec: Equatable {
     let headers: [String: String]
     let setupMessage: String
 
-    static func make(provider: AIProviderKind, config: AIProviderConfiguration, session: PracticeSession, pauseMs: Int = LivePause.standard) throws -> LiveConnectionSpec {
+    static func make(provider: AIProviderKind, config: AIProviderConfiguration, session: PracticeSession, pauseMs: Int = LivePause.standard,
+                     preferredVoice: PartnerVoice? = nil) throws -> LiveConnectionSpec {
         let trimmed = config.trimmed
         guard !trimmed.apiKey.isEmpty, !trimmed.liveModel.isEmpty else {
             throw PracticeNetworkError.notConfigured("请先在「接口设置」中填写 API Key 与实时语音模型。")
@@ -45,14 +46,37 @@ struct LiveConnectionSpec: Equatable {
                 throw PracticeNetworkError.notConfigured("请先在「接口设置」中填写实时语音模型。")
             }
             let url = try AIEndpointNormalizer.geminiLiveWebSocketURL(baseURL: trimmed.baseURL, apiKey: trimmed.apiKey)
-            let setup = try LiveCodec.geminiSetup(model: cleanModel, session: session, pauseMs: validPause)
+            let setup = try LiveCodec.geminiSetup(model: cleanModel, session: session, pauseMs: validPause, preferredVoice: preferredVoice)
             return LiveConnectionSpec(provider: .gemini, model: cleanModel, wsURL: url, headers: [:], setupMessage: setup)
         case .openai:
             let cleanModel = trimmed.liveModel
             let url = try AIEndpointNormalizer.openAIRealtimeWebSocketURL(baseURL: trimmed.baseURL, model: cleanModel)
             let headers = ["Authorization": "Bearer \(trimmed.apiKey)"]
-            let setup = try LiveCodec.openAISessionUpdate(session: session, pauseMs: validPause)
+            let setup = try LiveCodec.openAISessionUpdate(session: session, pauseMs: validPause, preferredVoice: preferredVoice)
             return LiveConnectionSpec(provider: .openai, model: cleanModel, wsURL: url, headers: headers, setupMessage: setup)
+        }
+    }
+
+    /// 试听: the same endpoint and realtime model as a call, set up only to say `VoiceSample.line` in `voice`.
+    static func sample(provider: AIProviderKind, config: AIProviderConfiguration, voice: PartnerVoice) throws -> LiveConnectionSpec {
+        let trimmed = config.trimmed
+        guard !trimmed.apiKey.isEmpty, !trimmed.liveModel.isEmpty else {
+            throw PracticeNetworkError.notConfigured("试听要先在「接口设置」中填写 API Key 与实时语音模型。")
+        }
+        switch provider {
+        case .gemini:
+            let cleanModel = AIEndpointNormalizer.cleanGeminiModel(trimmed.liveModel)
+            guard !cleanModel.isEmpty else {
+                throw PracticeNetworkError.notConfigured("试听要先在「接口设置」中填写实时语音模型。")
+            }
+            let url = try AIEndpointNormalizer.geminiLiveWebSocketURL(baseURL: trimmed.baseURL, apiKey: trimmed.apiKey)
+            return LiveConnectionSpec(provider: .gemini, model: cleanModel, wsURL: url, headers: [:],
+                                      setupMessage: try LiveCodec.geminiSampleSetup(model: cleanModel, voiceName: voice.id))
+        case .openai:
+            let url = try AIEndpointNormalizer.openAIRealtimeWebSocketURL(baseURL: trimmed.baseURL, model: trimmed.liveModel)
+            return LiveConnectionSpec(provider: .openai, model: trimmed.liveModel, wsURL: url,
+                                      headers: ["Authorization": "Bearer \(trimmed.apiKey)"],
+                                      setupMessage: try LiveCodec.openAISampleSessionUpdate(voice: voice.openAI))
         }
     }
 }
@@ -346,10 +370,11 @@ enum LiveCodec {
         return string
     }
 
-    static func geminiSetup(model: String, session: PracticeSession, pauseMs: Int = LivePause.standard) throws -> String {
+    static func geminiSetup(model: String, session: PracticeSession, pauseMs: Int = LivePause.standard,
+                            preferredVoice: PartnerVoice? = nil) throws -> String {
         let cleanModel = AIEndpointNormalizer.cleanGeminiModel(model)
         guard !cleanModel.isEmpty else { throw LiveProtocolError.invalid }
-        let voiceName = LiveInstructions.voiceForPartner(session.scenario.partner)
+        let voiceName = PartnerVoice.current(for: session, preferred: preferredVoice, provider: .gemini).id
         let instruction = try LiveInstructions.buildLiveInstruction(for: session)
         let validPause = LivePause.options.contains(pauseMs) ? pauseMs : LivePause.standard
         return try encode([
@@ -387,8 +412,39 @@ enum LiveCodec {
     /// Learner speech transcription inside the GA Realtime session (the beta `OpenAI-Beta: realtime=v1` interface was shut down on 2026-05-12).
     static let openAITranscriptionModel = "gpt-4o-mini-transcribe"
 
-    static func openAISessionUpdate(session: PracticeSession, pauseMs: Int = LivePause.standard) throws -> String {
-        let voice = LiveInstructions.openAIVoiceForPartner(session.scenario.partner)
+    /// 试听 setup: the chosen voice and a one-line instruction; no tools and no microphone.
+    static func geminiSampleSetup(model: String, voiceName: String) throws -> String {
+        let cleanModel = AIEndpointNormalizer.cleanGeminiModel(model)
+        guard !cleanModel.isEmpty else { throw LiveProtocolError.invalid }
+        return try encode([
+            "setup": [
+                "model": "models/\(cleanModel)",
+                "generationConfig": [
+                    "responseModalities": ["AUDIO"],
+                    "speechConfig": ["voiceConfig": ["prebuiltVoiceConfig": ["voiceName": voiceName]]],
+                ] as [String: Any],
+                "systemInstruction": ["parts": [["text": VoiceSample.instruction]]],
+            ] as [String: Any],
+        ])
+    }
+
+    static func openAISampleSessionUpdate(voice: String) throws -> String {
+        try encode([
+            "type": "session.update",
+            "session": [
+                "type": "realtime",
+                "output_modalities": ["audio"],
+                "instructions": VoiceSample.instruction,
+                "audio": [
+                    "output": ["format": ["type": "audio/pcm", "rate": 24000] as [String: Any], "voice": voice] as [String: Any],
+                ] as [String: Any],
+            ] as [String: Any],
+        ])
+    }
+
+    static func openAISessionUpdate(session: PracticeSession, pauseMs: Int = LivePause.standard,
+                                    preferredVoice: PartnerVoice? = nil) throws -> String {
+        let voice = PartnerVoice.current(for: session, preferred: preferredVoice, provider: .openai).openAI
         let instructions = try LiveInstructions.buildLiveInstruction(for: session)
         let validPause = LivePause.options.contains(pauseMs) ? pauseMs : LivePause.standard
         return try encode([

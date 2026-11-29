@@ -347,7 +347,8 @@
           "emotion" : -1,
           "pushback" : 2
         },
-        "updatedAt" : "2026-09-21T14:13:28.123Z"
+        "updatedAt" : "2026-09-21T14:13:28.123Z",
+        "voice" : "Charon"
       }
     ]
   }

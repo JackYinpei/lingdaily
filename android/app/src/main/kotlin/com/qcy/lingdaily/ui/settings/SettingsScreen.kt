@@ -51,6 +51,7 @@ import com.qcy.lingdaily.app.SyncEngine
 import com.qcy.lingdaily.app.UpdateChecker
 import com.qcy.lingdaily.core.network.AISettings
 import com.qcy.lingdaily.core.network.LingDailyService
+import com.qcy.lingdaily.core.network.PartnerVoice
 import com.qcy.lingdaily.core.realtime.LivePause
 import com.qcy.lingdaily.ui.AppIcons
 import com.qcy.lingdaily.ui.Brand
@@ -219,6 +220,15 @@ fun SettingsScreen() {
                     Spacer(Modifier.width(8.dp))
                     MenuPicker(LivePause.label(LivePause.valid(settings.livePauseMs)), LivePause.options.map { it to LivePause.label(it) },
                         onSelect = { settings.livePauseMs = it }, modifier = Modifier.testTag("live-pause"))
+                }
+                Hairline()
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { navigator.push(Screen.Voices()) }
+                    .testTag("partner-voice"), verticalAlignment = Alignment.CenterVertically) {
+                    Text("对方的声音", style = Type.subheadline, color = colors.ink, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(PartnerVoice.withId(settings.partnerVoice)?.name(app.aiSettings.settings.provider) ?: "跟随角色",
+                        style = Type.subheadline, color = colors.secondary, maxLines = 1)
+                    Icon(AppIcons.ChevronRight, null, Modifier.size(16.dp), tint = colors.secondary)
                 }
             }
 

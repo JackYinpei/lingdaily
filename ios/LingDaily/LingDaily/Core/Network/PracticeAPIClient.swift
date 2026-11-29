@@ -61,6 +61,8 @@ protocol PracticeServing {
     func translate(_ text: String) async throws -> String
     func suggest(for session: PracticeSession) async throws -> LiveSuggestion
     func liveConnection(for session: PracticeSession) throws -> LiveConnectionSpec
+    /// 试听 for 「对方的声音」, over the configured realtime model.
+    func voiceSampleConnection(for voice: PartnerVoice) throws -> LiveConnectionSpec
     func scenarioIdeas(avoiding shown: [String], interests: [String]) async throws -> [String]
 }
 
@@ -319,8 +321,16 @@ final class PracticeAPIClient: PracticeServing {
             provider: resolved.provider,
             config: resolved.config,
             session: session,
-            pauseMs: LivePause.milliseconds()
+            pauseMs: LivePause.milliseconds(),
+            preferredVoice: PartnerVoice.preferred()
         )
+    }
+
+    func voiceSampleConnection(for voice: PartnerVoice) throws -> LiveConnectionSpec {
+        guard let resolved = aiSettings().resolvedVoice else {
+            throw PracticeNetworkError.notConfigured("试听要先在「接口设置」中填写 API Key 与实时语音模型。")
+        }
+        return try LiveConnectionSpec.sample(provider: resolved.provider, config: resolved.config, voice: voice)
     }
 
     /// "换一批": three fresh one-line scenario ideas, avoiding ones already shown.

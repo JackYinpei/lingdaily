@@ -70,7 +70,7 @@ final class PracticeViewModel: ObservableObject {
         errorMessage = nil
         session = PracticeSession(scenario: session.scenario, goal: session.personalGoal, context: session.context,
                                   useAI: true, level: session.practiceLevel, attitude: session.partnerAttitude,
-                                  temperament: session.partnerTemperament, reviewItems: reviewItems)
+                                  temperament: session.partnerTemperament, reviewItems: reviewItems, voice: session.voice)
     }
 
     func keepDraft(_ text: String) { session.keepDraft(text) }

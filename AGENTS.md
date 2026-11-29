@@ -177,6 +177,26 @@ Live 声明两个 tool，都遵循“先立即回 `accepted`，再异步处理�
   纠错不是对话轮次，不得进入 Live prompt/上下文重播、进度计数、历史摘要或真实用户消息判定。
   iOS 同步只读取 source_type=practice 的 news.session，不读取网页 history 中的纠错项。
 
+### 原生 App：对方的声音与零母语挑战
+
+iOS 与 Android 同规则（`PartnerVoice` / `NativeLanguageScore` / `ZeroNativeStanding` 两端同名，
+`ios/Tests/ZeroNativeAndVoiceTests.swift` 与 `android/app/src/test/kotlin/com/qcy/lingdaily/ZeroNativeAndVoiceTest.kt` 用同一组用例和数字）：
+
+- **对方的声音**：八个预置音色，`id` 是 Gemini 名（Aoede…Orus），OpenAI 播对应音色（coral…ballad，即
+  `geminiToOpenAI` 映射）。优先级：会话 `voice` → 「我的 → 对方的声音」（本机 `partnerVoice`，空 = 跟随角色）
+  → 角色自己的固定音色。准备页「声音」横排可为单场换；只有在没有偏好且选的就是角色原声时才不写 `voice`，
+  否则写入，避免以后改偏好时改掉已开始的练习。「再练一次」沿用。iOS 文字朗读始终用系统声音；Android 只有在
+  没有英文 TTS、改用接口合成时才用到它。
+- **试听**：用同一个实时语音模型单独开一条连接（`LiveConnectionSpec.sample` / `LiveConnectionConfig(sample = true)`：
+  只有音色和一句指令，无工具、不开麦克风），收到 `turnComplete` 前的音频存成本机缓存
+  `voice-samples/<sha(provider, model, voice, 句子)>.wav`，再点不再消耗额度。开始通话前必须先停掉试听
+  （iOS 会话音频、Android 音频焦点），否则会和 Live 抢音频。
+- **零母语挑战**（总结页）：只按学习者自己的字幕/打字计算，英文按词、中文 1.5 字算一个词；有中文至少 1%，
+  有英文至多 99%；不足 8 个词不打分。段位 0% 全英通关（白文实心印章）、1–5 几乎全英、6–15 英多中少、
+  16–40 中英混搭、>40 再接再厉。新纪录与连胜只看这次之前、已完成且计分的练习（同场景 `scenario.id` 比最好成绩），
+  所以旧总结重看结果不变。动效只在刚完成时播一次（分数滚动 → 印章落下 + 重震 → 墨点 → 徽章），
+  从记录里打开或系统减弱动态效果时直接显示结果。没有新表或同步字段，全部由会话消息派生。
+
 ### 对话历史、生词和进度
 
 - 只有包含真实用户消息的对话才会保存或显示在历史列表。
@@ -434,7 +454,7 @@ completed 只有 force 可重领，进行中租约超过 30 分钟可重领。
   `GOOGLE_GEMINI_BASE_URL` 仅是旧别名。
 - Gemini 浏览器代理：`NEXT_PUBLIC_GEMINI_BASE_URL`。
 - 原生Live中转：服务端`GEMINI_LIVE_WS_BASE_URL`，独立于网页配置，默认官方直连；仅受控JP/旧代理或官方origin，签发仍官方，代理不接收API Key。
-- 原生Live音色：每个角色按名字固定一个预置音色（`app/lib/ios/live.js`），签发被拒时回退 `Aoede`；`GEMINI_LIVE_VOICE` 可强制所有角色同一音色。
+- 原生Live音色：每个角色按名字固定一个预置音色（`app/lib/ios/live.js`），签发被拒时回退 `Aoede`；`GEMINI_LIVE_VOICE` 可强制所有角色同一音色。BYOK App 不经过这里，学习者选的音色见上文「对方的声音」。
 - Supabase 公开配置：`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`。
 - Supabase 服务端密钥：`SUPABASE_SERVICE_ROLE_KEY`。
 - 播客：`PODCAST_SECRET`, `PODCAST_TIMEZONE`, `PODCAST_PUBLIC_URL`, COS 配置。
@@ -463,7 +483,7 @@ completed 只有 force 可重领，进行中租约超过 30 分钟可重领。
 
 iOS 当前实现边界、运行命令和已知验证限制见 `docs/ios/10-ai-integration.md` 与 `ios/README.md`，09 为旧原型记录。
 修改纯 Swift 练习状态/归档后执行 `swift test --package-path ios`；修改原生页面或音频后执行模拟器构建与对应交互验证。不得把本机体验版 JSON 直接上传为 Web 历史，或把预设对话当成真实 AI 能力。
-修改 Android 代码后执行 `cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug`；修改 `/api/android/*` 执行 `npx vitest run tests/android`。两端同步的会话 JSON 必须保持一致：改动 `PracticeSession` 等同步字段时，iOS、Android（`android/app/src/test/resources/ios-sync-changes.json` 由 iOS 编码器生成）和服务端要一起改。
+修改 Android 代码后执行 `cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug`；修改 `/api/android/*` 执行 `npx vitest run tests/android`。两端同步的会话 JSON 必须保持一致：改动 `PracticeSession` 等同步字段时，iOS、Android（`android/app/src/test/resources/ios-sync-changes.json` 由 iOS 编码器生成）和服务端要一起改（会话可选 `voice` 已在基准里）。
 修改 iOS AI 接口执行 `npx vitest run tests/ios`；真实模型测试需显式设置 `LINGDAILY_AI_TEST_CONFIG`（BYOK 后指向本机一份 `AISettings` JSON，含自己的 Key，绝不提交），使用合成对话，不能在普通测试中自动消耗模型额度。Live 真联调另外必须显式 `LINGDAILY_LIVE_TEST=1`（共享 Swift 的 `LiveNetworkTests` 或 `scripts/ios-live-smoke.mjs`）；不得打印临时 token、带凭据的 WebSocket URL 或供应商正文。正式部署不能开启本机配对入口（`IOS_PRACTICE_DEV_ENABLED`）；生产只通过 Apple 登录签发的 iOS 会话访问。
 
 常用命令：

@@ -27,6 +27,8 @@ struct ConversationView: View {
     /// Set when the learner already chose 进入语音通话: the call starts without a second tap.
     private let autoStartVoice: Bool
     @State private var autoStarted = false
+    /// Opened on a rehearsal that was already finished: its summary is shown, not celebrated again.
+    @State private var openedFinished: Bool
     private var session: PracticeSession { model.session }
     private var messageCount: Int { session.messages.count }
     private var lastMessageText: String { session.messages.last?.text ?? "" }
@@ -42,6 +44,7 @@ struct ConversationView: View {
         let preferred = initialVoiceMode ?? (UserDefaults.standard.object(forKey: "preferVoicePractice") as? Bool ?? true)
         _voiceMode = State(initialValue: initialSession.isAI && preferred)
         _earlierLines = State(initialValue: Set(initialSession.messages.map(\.id)))
+        _openedFinished = State(initialValue: initialSession.phase == .completed)
         self.onClose = onClose
     }
 
@@ -49,7 +52,7 @@ struct ConversationView: View {
         ZStack {
             PageBackground()
             if showsSummary {
-                PracticeSummaryView(session: session, onRestart: restart, onClose: onClose)
+                PracticeSummaryView(session: session, onRestart: restart, celebrates: !openedFinished, onClose: onClose)
             } else {
                 conversation
             }
@@ -160,6 +163,7 @@ struct ConversationView: View {
         draft = ""
         hintLevel = 0
         hasSavedOnExit = false
+        openedFinished = false
         let review = UserDefaults.standard.object(forKey: ReviewPicker.enabledKey) as? Bool ?? true
         model.restart(reviewItems: review ? ReviewPicker.pick(from: store.archive, for: session.scenario) : [])
         if voiceMode { live.start(model: model, store: store) } else { model.requestPending(store: store) }

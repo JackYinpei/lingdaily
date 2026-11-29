@@ -78,8 +78,11 @@ interface PracticeServing {
     suspend fun scenarioIdeas(avoiding: List<String>, interests: List<String>): List<String>
     fun liveConnection(session: PracticeSession): LiveConnectionConfig
 
-    /** Fallback read-aloud audio (WAV or MP3) when local device TTS is unavailable. */
-    suspend fun speech(text: String, partner: String?): ByteArray
+    /** 试听 for 「对方的声音」, over the configured realtime model. */
+    fun voiceSampleConnection(voice: PartnerVoice): LiveConnectionConfig
+
+    /** Fallback read-aloud audio (WAV or MP3) when local device TTS is unavailable, in `voice`. */
+    suspend fun speech(text: String, voice: PartnerVoice): ByteArray
 
     /** The words in a short WAV recording (16 kHz mono PCM16); empty when nothing was said. */
     suspend fun transcribe(wav: ByteArray): String
@@ -98,6 +101,8 @@ class PracticeApiClient(
     private val accountSession: () -> AccountSession? = { null },
     private val aiSettings: () -> AISettings = { AISettings() },
     private val pauseMs: () -> Int = { LivePause.STANDARD },
+    /** 「我的 → 对方的声音」; null lets each partner keep their own voice. */
+    private val preferredVoice: () -> PartnerVoice? = { null },
     /** The production service rejected the stored session: the device signs out. */
     private val onSessionRejected: () -> Unit = {},
     private val baseURL: String = LingDailyService.BASE_URL,
@@ -170,17 +175,37 @@ class PracticeApiClient(
             ?: throw PracticeNetworkException.notConfigured("请先在「我的 → 接口设置」配置实时语音模型与 API Key。")
         val pause = LivePause.valid(pauseMs())
         val request = LiveTokenRequest.from(session)
+        val voice = PartnerVoice.current(session, preferredVoice())
         return LiveConnectionConfig(
             provider = resolved.provider,
             apiKey = resolved.apiKey,
             baseURL = resolved.baseURL,
             model = resolved.liveModel,
             systemInstruction = DirectAI.buildLiveInstruction(request),
-            geminiVoice = DirectAI.voiceForPartner(session.scenario.partner),
-            openAIVoice = DirectAI.openAIVoiceForPartner(session.scenario.partner),
+            geminiVoice = voice.id,
+            openAIVoice = voice.openAI,
             pauseMs = pause,
         )
     }
+
+    override fun voiceSampleConnection(voice: PartnerVoice): LiveConnectionConfig {
+        val resolved = aiSettings().resolvedVoice
+            ?: throw PracticeNetworkException.notConfigured("试听要先在「我的 → 接口设置」配置实时语音模型与 API Key。")
+        return LiveConnectionConfig(
+            provider = resolved.provider,
+            apiKey = resolved.apiKey,
+            baseURL = resolved.baseURL,
+            model = resolved.liveModel,
+            systemInstruction = VoiceSample.INSTRUCTION,
+            geminiVoice = voice.id,
+            openAIVoice = voice.openAI,
+            pauseMs = LivePause.STANDARD,
+            sample = true,
+        )
+    }
+
+    /** The voice a line is read in: the rehearsal's pick, else the preference, else the partner's own. */
+    fun voiceFor(session: PracticeSession): PartnerVoice = PartnerVoice.current(session, preferredVoice())
 
     override suspend fun respond(request: AIPracticeRequest): AIPracticeResponse {
         validatePracticeRequest(request)
@@ -327,7 +352,7 @@ class PracticeApiClient(
         return ideas
     }
 
-    override suspend fun speech(text: String, partner: String?): ByteArray {
+    override suspend fun speech(text: String, voice: PartnerVoice): ByteArray {
         val line = text.trim().prefix(1000)
         if (line.isEmpty()) throw PracticeNetworkException.invalidReply()
         val settings = aiSettings()
@@ -337,7 +362,7 @@ class PracticeApiClient(
             AIProviderKind.OPENAI -> {
                 val body = buildJsonObject {
                     put("model", "tts-1")
-                    put("voice", DirectAI.openAIVoiceForPartner(partner))
+                    put("voice", voice.openAI)
                     put("input", line)
                 }.toString().toRequestBody(JSON)
                 val request = Request.Builder()
@@ -349,7 +374,7 @@ class PracticeApiClient(
             }
             AIProviderKind.GEMINI -> {
                 val model = resolved.textModel.ifEmpty { resolved.liveModel }
-                val body = DirectAI.buildGeminiSpeechBody(line, DirectAI.voiceForPartner(partner)).toRequestBody(JSON)
+                val body = DirectAI.buildGeminiSpeechBody(line, voice.id).toRequestBody(JSON)
                 val request = Request.Builder()
                     .url(DirectAI.geminiGenerateContentURL(resolved.baseURL, model))
                     .header("x-goog-api-key", resolved.apiKey)

@@ -504,3 +504,15 @@ Nginx示例增加JP server_name，保留Upgrade/HTTP1.1/长超时/不缓冲；`/
 兼容：服务端字段均为可选，旧 App 不发送也照常工作，并立即得到新的角色规则；新 App 发送的 `persona`/`attitude` 需要先部署服务端（旧服务端 strict schema 会 400）。无 migration。
 
 验证：iOS API Vitest 96 项通过（新增角色规则/态度/persona 校验、Live 指令不含 warmly/强制问候、同步保留 persona、清单每项含 persona 与难缠场景）；完整 Vitest 252 通过、1 跳过，ESLint 零 warning，`next build` 通过（本机 Docker 未运行，迁移测试交给 CI；本次无 schema 变更）；Swift 包 110 项（107 通过、3 个联网测试跳过，新增 `PartnerAttitudeTests`）；Debug/Release 模拟器构建通过，iPad 模拟器确认准备页「对方态度」与「描述一下对方的性格」渲染。一次显式真实模型抽查（gemini-3.1-flash-lite，合成描述"骑车差点被撞"）：生成的 persona 为"理直气壮，认为你骑车太快"，按场景回复 "you were cycling way too fast… maybe you should slow down"，难缠回复 "Whatever, it's just a line… Why are you making such a big deal out of nothing?"，提示均为"坚持你的观点"。Live 语音的实际语气未在真机验证。
+
+### 对方的声音与零母语挑战（2026-11-29，只改 App，iOS/Android 需发版）
+
+- **对方的声音**：八个预置音色（`PartnerVoice`，两端同表）。`id` 用 Gemini 名，OpenAI 播对应音色（Aoede→coral、Kore→sage、Leda→shimmer、Zephyr→alloy、Puck→ash、Charon→echo、Fenrir→verse、Orus→ballad，与原有映射一致），标签按当前服务商显示（如「女声 · 干脆」）。只用这八个长期可用的 Live 音色，没有放开 Gemini 的 30 个 TTS 音色。
+- **入口**：「我的 → 对方的声音」：跟随角色（默认）或一个音色给所有人，存本机 `partnerVoice`（两端同 key，不进云同步）。准备页「声音」：横排八个胶囊，角色原声排第一并标「原声」，点一下选用并试听；换人时如果选的是上一个人的原声，自动跟着换成新人的原声。
+- **数据**：会话新增可选 `voice`（`PartnerVoice.id`，未知值忽略）。没有偏好且选的就是原声时不写；有偏好时即使选原声也写，避免以后改偏好改掉这一场。Live 建连按「会话 `voice` → 偏好 → 原声」取音色；「再练一次」和记录里的「再练一次」沿用。服务端同步 schema 对会话透传，无 migration；`ios-sync-changes.json` 基准里加了 `"voice"`。iOS 文字朗读仍用系统 TTS；Android 只有没有英文 TTS、改用接口合成时才用这个音色（缓存 key 改为按音色）。
+- **试听**：同一个实时语音模型单独开一条连接，setup 只有音色和一句指令（无工具、无转写、不开麦克风），发送一句固定台词，收齐 `turnComplete` 前的 24 kHz PCM 存成 `Caches/voice-samples/<sha256>.wav`（key 为服务商、模型、音色、台词），30 秒超时；再点同一个音色直接播缓存。未配置接口时显示去「接口设置」的提示，选择照样生效。开始文字/语音练习前先停试听，避免和 Live 抢音频会话。
+- **零母语挑战**（总结页）：`NativeLanguageScore` 只数学习者自己的字幕和打字：英文按词（含 I'm 这类撇号），中文汉字 ÷ 1.5 算词，CJK 标点和夹在中文之间的空格算进中文片段。母语占比四舍五入，有中文至少 1%、有英文至多 99%，分数 = 100 − 占比；不足 8 个词只提示「说得太少」。段位与印章：0% 全英通关（白文实心）、1–5% 几乎全英、6–15% 英多中少、16–40% 中英混搭、>40% 再接再厉。`ZeroNativeStanding` 只看这一场之前、已完成且计分的练习：同 `scenario.id` 的最好成绩（超过即「新纪录 · 多 N 分」），零母语连胜（不计分的短练习不算也不打断），连胜 ≥2 场被这一场打断时提示「停在了 N 场」。全部由会话消息派生，没有新字段。
+- **冒出中文的地方**：列出含中文的原话，中文片段朱红下划线，点开显示逐句复盘给的整句英文说法（复盘提示词本来就要求把中文改写成英文）；「带走这几句」的原话也同样标出中文。
+- **动效**：只在刚完成练习的总结页播一次：分数 1 秒滚动 + 占比条填充 → 印章从 2.6 倍斜着落下回弹、重震、墨点和印痕散开 → 新纪录/连胜徽章弹出（有则成功震动）。从记录里打开、iOS 减弱动态效果、Android 移除动画时直接显示结果。
+
+验证：Swift 包 136 项（133 通过、3 个联网测试跳过，新增 `ZeroNativeAndVoiceTests` 10 项）；Android `testDebugUnitTest` 84 项全部通过（新增 `ZeroNativeAndVoiceTest` 10 项，与 iOS 同一组用例与数字；`CloudSyncTest` 读写带 `voice` 的基准）、`assembleDebug` 通过；iOS Debug/Release 模拟器构建通过、无新 warning；`npx vitest run tests/ios` 110 项通过。iPhone 16 Pro 模拟器用合成存档截图确认满分（深色）、中英混搭（浅色）、冒出中文的地方展开、准备页声音横排，并录屏确认分数滚动 → 盖章 → 墨点 → 徽章的顺序（截图时临时把记录页的复盘设成播放动画、把声音区移到顶部，已改回）。Android 临时模拟器上看过同样两种总结、动画录屏、准备页声音（选中、未配置提示、偏好排到第二）和「对方的声音」设置页，分数与 iOS 完全一致。**未验证**：没有用真实 Key 跑过试听（Gemini Live 与 OpenAI Realtime 两种都未联调，模型是否严格只说那一句、首次生成耗时都要在真机确认）；真机上的震动手感和音频会话切换（试听后马上进语音通话）也要在 TestFlight/真机上确认。

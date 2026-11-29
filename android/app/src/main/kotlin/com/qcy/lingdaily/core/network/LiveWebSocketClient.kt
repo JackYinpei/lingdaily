@@ -110,7 +110,10 @@ class LiveWebSocketClient(
     ) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             try {
-                val frame = when (config.provider) {
+                val frame = if (config.sample) when (config.provider) {
+                    AIProviderKind.GEMINI -> LiveCodec.sampleSetup(config.model, config.geminiVoice)
+                    AIProviderKind.OPENAI -> OpenAIRealtimeCodec.sampleSessionUpdate(config.openAIVoice)
+                } else when (config.provider) {
                     AIProviderKind.GEMINI -> LiveCodec.setup(
                         model = config.model,
                         systemInstruction = config.systemInstruction,

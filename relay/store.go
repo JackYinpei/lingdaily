@@ -52,14 +52,41 @@ func (s *store) do(ctx context.Context, method, path string, body any, out any) 
 	}
 	defer response.Body.Close()
 	if response.StatusCode/100 != 2 {
-		io.Copy(io.Discard, io.LimitReader(response.Body, 1<<16))
-		return fmt.Errorf("supabase %s %s: HTTP %d", method, strings.SplitN(path, "?", 2)[0], response.StatusCode)
+		failure := &supabaseError{method: method, path: strings.SplitN(path, "?", 2)[0], status: response.StatusCode}
+		var reply struct{ Code, Message string }
+		if json.NewDecoder(io.LimitReader(response.Body, 1<<16)).Decode(&reply) == nil {
+			failure.code, failure.message = truncate(reply.Code, 16), truncate(reply.Message, 200)
+		}
+		return failure
 	}
 	if out == nil {
 		io.Copy(io.Discard, response.Body)
 		return nil
 	}
 	return json.NewDecoder(io.LimitReader(response.Body, 32<<20)).Decode(out)
+}
+
+// supabaseError keeps PostgREST's code and message (for example which check constraint
+// failed) but never its details, which can echo the row and so a learner's content.
+type supabaseError struct {
+	method, path  string
+	status        int
+	code, message string
+}
+
+func (e *supabaseError) Error() string {
+	text := fmt.Sprintf("supabase %s %s: HTTP %d", e.method, e.path, e.status)
+	if e.code != "" || e.message != "" {
+		text += fmt.Sprintf(" (%s %s)", e.code, e.message)
+	}
+	return text
+}
+
+// rejected is true when PostgREST refused the data itself, so sending it again cannot help.
+func rejected(err error) bool {
+	var failure *supabaseError
+	return errors.As(err, &failure) && failure.status/100 == 4 && failure.status != http.StatusRequestTimeout &&
+		failure.status != http.StatusTooManyRequests && failure.status != http.StatusUnauthorized && failure.status != http.StatusForbidden
 }
 
 type keyRow struct {

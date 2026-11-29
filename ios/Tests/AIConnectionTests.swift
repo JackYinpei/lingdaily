@@ -107,6 +107,27 @@ final class AIConnectionTests: XCTestCase {
         XCTAssertEqual((config["thinkingConfig"] as? [String: Any])?["thinkingBudget"] as? Int, 0)
     }
 
+    func testAnIssuedKeyIsSharedWithTheOtherProviderOnTheRelay() {
+        let gemini = AISettings(gemini: .init(apiKey: " ld-abc123 "))
+        let shared = gemini.sharingIssuedKey(from: .gemini)
+        XCTAssertEqual(shared.openai.apiKey, "ld-abc123")
+        var openAI = shared
+        openAI.textProvider = .openai
+        XCTAssertEqual(openAI.resolvedText?.config.apiKey, "ld-abc123", "Switching provider needs no second paste")
+
+        // A newer issued key replaces the copied one; the learner's own key and own address are left alone.
+        let renewed = AISettings(gemini: .init(apiKey: "ld-new"), openai: .init(apiKey: "ld-old")).sharingIssuedKey(from: .gemini)
+        XCTAssertEqual(renewed.openai.apiKey, "ld-new")
+        let own = AISettings(gemini: .init(apiKey: "ld-abc"), openai: .init(apiKey: "sk-mine"))
+        XCTAssertEqual(own.sharingIssuedKey(from: .gemini).openai.apiKey, "sk-mine")
+        let ownAddress = AISettings(gemini: .init(apiKey: "ld-abc"), openai: .init(baseURL: "https://example.com/v1"))
+        XCTAssertEqual(ownAddress.sharingIssuedKey(from: .gemini).openai.apiKey, "")
+        let ordinary = AISettings(gemini: .init(apiKey: "AIza-mine"))
+        XCTAssertEqual(ordinary.sharingIssuedKey(from: .gemini), ordinary)
+        XCTAssertTrue(AISettings.isIssuedKey(" ld-x"))
+        XCTAssertFalse(AISettings.isIssuedKey("sk-ld-x"))
+    }
+
     func testAKeyAloneUsesTheNewestModelsAndTheirRequestRules() async throws {
         let recorder = Recorder()
         let settings = AISettings(textProvider: .openai, voiceProvider: .openai, openai: .init(apiKey: "sk-test"))

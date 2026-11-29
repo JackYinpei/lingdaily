@@ -40,7 +40,7 @@ scp deploy/install.sh root@64.83.47.221:/tmp/ldrelay-install.sh
 ssh root@64.83.47.221 'bash /tmp/ldrelay-install.sh && curl -s http://127.0.0.1:8090/relay/health'
 ```
 
-nginx（`/etc/nginx/conf.d/generative.conf`，Certbot 管理 443）的 `location /` 把一切转给 `127.0.0.1:8090`。中转挂了会同时影响 App 和网页版的实时语音：`systemctl status ldrelay`、`journalctl -u ldrelay`；紧急回滚可恢复 `/root/lingdaily/backups/generative.conf.*` 里切换前的备份后 `nginx -t && systemctl reload nginx`。
+nginx（`/etc/nginx/conf.d/generative.conf`，Certbot 管理 443）的 `location /` 把一切转给 `127.0.0.1:8090`。连上游的超时与换 IP 重试在 `relay/dial.go`（每个地址 4 秒、最多 3 次），日志里出现 "did not answer" / "reached via … on attempt N" 说明那会儿东京到 Google 的个别 IP 不通。重启会断掉正在进行的语音通话，部署挑用的人少的时候。中转挂了会同时影响 App 和网页版的实时语音：`systemctl status ldrelay`、`journalctl -u ldrelay`；紧急回滚可恢复 `/root/lingdaily/backups/generative.conf.*` 里切换前的备份后 `nginx -t && systemctl reload nginx`。
 
 ## 2. iOS（App Store）
 

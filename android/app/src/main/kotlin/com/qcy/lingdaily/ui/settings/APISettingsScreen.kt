@@ -55,7 +55,7 @@ private fun AISettings.forSaving(): AISettings = copy(
     voiceProvider = textProvider,
     gemini = gemini.sanitized().withDefaultModels(AIProviderKind.GEMINI),
     openai = openai.sanitized().withDefaultModels(AIProviderKind.OPENAI),
-)
+).sharingIssuedKey(textProvider)
 
 /**
  * BYOK provider configuration: the provider used for both text and voice, its API key, an
@@ -121,7 +121,8 @@ fun APISettingsScreen(screen: Screen.APISettings) {
                         selected = provider,
                         modifier = Modifier.testTag("api-provider-tab"),
                     ) { chosen ->
-                        draft = draft.copy(textProvider = chosen, voiceProvider = chosen)
+                        // An issued key comes along, so the other provider works without a second paste.
+                        draft = draft.sharingIssuedKey(draft.provider).copy(textProvider = chosen, voiceProvider = chosen)
                         showKey = false
                     }
                     Text("文字对话和语音通话都使用这里选中的服务商。", style = Type.caption, color = colors.secondary)
@@ -156,6 +157,16 @@ fun APISettingsScreen(screen: Screen.APISettings) {
                                 ) { showKey = !showKey }
                             },
                         )
+                        if (AISettings.isIssuedKey(config.apiKey)) {
+                            val viaRelay = config.baseURL.isBlank()
+                            Text(
+                                if (viaRelay) "LingDaily 发放的 Key：Gemini 和 OpenAI 通用，切换服务商时自动带上，不用再填。"
+                                else "LingDaily 发放的 Key 只能走默认的东京中转，请清空下面的接口地址。",
+                                style = Type.caption,
+                                color = if (viaRelay) colors.secondary else colors.accent,
+                                modifier = Modifier.testTag("issued-key-note"),
+                            )
+                        }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

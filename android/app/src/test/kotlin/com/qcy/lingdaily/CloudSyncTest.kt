@@ -274,6 +274,25 @@ class CloudSyncTest {
     }
 
     @Test
+    fun anIssuedKeyIsSharedWithTheOtherProviderOnTheRelay() {
+        val shared = AISettings(gemini = AIProviderConfiguration(apiKey = " ld-abc123 ")).sharingIssuedKey(AIProviderKind.GEMINI)
+        assertEquals("ld-abc123", shared.openai.apiKey)
+        assertEquals("ld-abc123", shared.copy(textProvider = AIProviderKind.OPENAI).resolvedText?.apiKey)
+
+        // A newer issued key replaces the copied one; the learner's own key and own address are left alone.
+        val renewed = AISettings(gemini = AIProviderConfiguration(apiKey = "ld-new"), openai = AIProviderConfiguration(apiKey = "ld-old"))
+        assertEquals("ld-new", renewed.sharingIssuedKey(AIProviderKind.GEMINI).openai.apiKey)
+        val own = AISettings(gemini = AIProviderConfiguration(apiKey = "ld-abc"), openai = AIProviderConfiguration(apiKey = "sk-mine"))
+        assertEquals("sk-mine", own.sharingIssuedKey(AIProviderKind.GEMINI).openai.apiKey)
+        val ownAddress = AISettings(gemini = AIProviderConfiguration(apiKey = "ld-abc"), openai = AIProviderConfiguration(baseURL = "https://example.com/v1"))
+        assertEquals("", ownAddress.sharingIssuedKey(AIProviderKind.GEMINI).openai.apiKey)
+        val ordinary = AISettings(gemini = AIProviderConfiguration(apiKey = "AIza-mine"))
+        assertEquals(ordinary, ordinary.sharingIssuedKey(AIProviderKind.GEMINI))
+        assertTrue(AISettings.isIssuedKey(" ld-x"))
+        assertFalse(AISettings.isIssuedKey("sk-ld-x"))
+    }
+
+    @Test
     fun aiSettingsUseOnlyTheChosenProviderAndDefaultModels() {
         val fresh = AISettings()
         assertEquals("", fresh.gemini.apiKey)

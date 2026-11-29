@@ -19,7 +19,7 @@ struct APISettingsView: View {
 
     /// What 保存 stores: trimmed fields, default models in empty slots, one provider for text and voice.
     private static func forSaving(_ settings: AISettings) -> AISettings {
-        var next = settings.sanitized().withDefaultModels()
+        var next = settings.sanitized().sharingIssuedKey(from: settings.provider).withDefaultModels()
         next.voiceProvider = next.textProvider
         return next
     }
@@ -36,6 +36,8 @@ struct APISettingsView: View {
 
     private var providerSelection: Binding<AIProviderKind> {
         Binding(get: { draft.textProvider }, set: { chosen in
+            // An issued key comes along, so the other provider works without a second paste.
+            draft = draft.sharingIssuedKey(from: draft.provider)
             draft.textProvider = chosen
             draft.voiceProvider = chosen
             revealsKey = false
@@ -149,6 +151,14 @@ struct APISettingsView: View {
                 .focused($focusedField, equals: .apiKey)
                 .inputSurface()
                 .accessibilityIdentifier("api-key-field")
+                if AISettings.isIssuedKey(currentConfig.apiKey) {
+                    let viaRelay = currentConfig.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    Text(viaRelay ? "LingDaily 发放的 Key：Gemini 和 OpenAI 通用，切换服务商时自动带上，不用再填。"
+                                  : "LingDaily 发放的 Key 只能走默认的东京中转，请清空下面的接口地址。")
+                        .font(.caption).foregroundColor(viaRelay ? Brand.secondary : Brand.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("issued-key-note")
+                }
             }
 
             VStack(alignment: .leading, spacing: 8) {

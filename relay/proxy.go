@@ -31,11 +31,14 @@ type relay struct {
 	upstream    map[string]*url.URL
 	passThrough map[string]*httputil.ReverseProxy
 	client      *http.Client
+	dialer      *upstreamDialer
 }
 
 func newRelay(cfg config, keys *keyStore, rec *recorder) *relay {
+	dialer := newUpstreamDialer()
+	transport := upstreamTransport(dialer)
 	r := &relay{cfg: cfg, keys: keys, recorder: rec, upstream: map[string]*url.URL{}, passThrough: map[string]*httputil.ReverseProxy{},
-		client: &http.Client{Timeout: 3 * time.Minute}}
+		client: &http.Client{Timeout: 3 * time.Minute, Transport: transport}, dialer: dialer}
 	quiet := log.New(io.Discard, "", 0)
 	for provider, raw := range map[string]string{providerGemini: cfg.geminiUpstream, providerOpenAI: cfg.openAIUpstream} {
 		target, err := url.Parse(raw)
@@ -49,6 +52,7 @@ func newRelay(cfg config, keys *keyStore, rec *recorder) *relay {
 				out.SetURL(target)
 				out.Out.Host = target.Host
 			},
+			Transport:     transport,
 			FlushInterval: -1,
 			ErrorLog:      quiet,
 		}

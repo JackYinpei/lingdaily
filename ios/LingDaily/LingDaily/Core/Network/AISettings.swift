@@ -9,6 +9,7 @@ enum AIProviderKind: String, Codable, CaseIterable, Identifiable {
     /// Prefilled newest models (checked end to end with the app's real requests on 2026-11-28).
     var defaultTextModel: String { self == .gemini ? "gemini-3.8-flash" : "gpt-6.2-sol" }
     var defaultLiveModel: String { self == .gemini ? "gemini-3.8-live" : "gpt-realtime-2.1" }
+    var other: AIProviderKind { self == .gemini ? .openai : .gemini }
 }
 
 struct AIProviderConfiguration: Codable, Equatable {
@@ -128,6 +129,26 @@ struct AISettings: Codable, Equatable {
 
     var hasAnyValue: Bool {
         gemini.hasAnyValue || openai.hasAnyValue
+    }
+
+    /// A key LingDaily issued (`ld-…`): through the Tokyo relay it works for both providers.
+    static func isIssuedKey(_ key: String) -> Bool {
+        key.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("ld-")
+    }
+
+    /// The issued key of `provider` also given to the other provider when that one uses the relay
+    /// and has no key of its own (or an older issued one), so switching provider needs no second paste.
+    func sharingIssuedKey(from provider: AIProviderKind) -> AISettings {
+        let key = configuration(for: provider).apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isIssuedKey(key) else { return self }
+        var other = configuration(for: provider.other)
+        let otherKey = other.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard other.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              otherKey.isEmpty || Self.isIssuedKey(otherKey) else { return self }
+        var next = self
+        other.apiKey = key
+        next.setConfiguration(other, for: provider.other)
+        return next
     }
 
     /// The provider chosen in 接口设置; text and voice both use it (`voiceProvider` mirrors it for sync).

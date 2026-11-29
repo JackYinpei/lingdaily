@@ -46,6 +46,10 @@ func (r *recorder) flush(ctx context.Context) {
 		return
 	}
 	if err := r.store.insertRequests(ctx, batch); err != nil {
+		if rejected(err) {
+			r.salvage(ctx, batch, err)
+			return
+		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		r.tries++
@@ -60,4 +64,19 @@ func (r *recorder) flush(ctx context.Context) {
 	r.mu.Lock()
 	r.tries = 0
 	r.mu.Unlock()
+}
+
+// salvage stores a rejected batch row by row, so one bad row no longer takes the others with it.
+func (r *recorder) salvage(ctx context.Context, batch []requestRow, cause error) {
+	dropped := 0
+	var last error = cause
+	for _, row := range batch {
+		if err := r.store.insertRequests(ctx, []requestRow{row}); err != nil {
+			dropped++
+			last = err
+		}
+	}
+	if dropped > 0 {
+		log.Printf("relay request log dropped %d of %d rows the database refused: %v", dropped, len(batch), last)
+	}
 }

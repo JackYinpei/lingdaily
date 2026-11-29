@@ -41,7 +41,8 @@ func (r *relay) serveLive(w http.ResponseWriter, req *http.Request, provider, mo
 	}
 	target.RawQuery = query.Encode()
 
-	dialer := websocket.Dialer{HandshakeTimeout: 20 * time.Second, ReadBufferSize: 64 << 10, WriteBufferSize: 64 << 10}
+	dialer := websocket.Dialer{HandshakeTimeout: 20 * time.Second, ReadBufferSize: 64 << 10, WriteBufferSize: 64 << 10,
+		NetDialContext: r.dialer.DialContext}
 	upstreamConn, response, err := dialer.DialContext(req.Context(), target.String(), header)
 	record := requestRow{KeyID: row.ID, Provider: provider, Kind: "live", Model: truncate(model, 120)}
 	if err != nil {

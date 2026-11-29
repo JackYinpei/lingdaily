@@ -72,6 +72,19 @@ data class AISettings(
     val hasAnyValue: Boolean
         get() = gemini.hasAnyValue || openai.hasAnyValue
 
+    /**
+     * The issued key of `from` also given to the other provider when that one uses the relay and
+     * has no key of its own (or an older issued one), so switching provider needs no second paste.
+     */
+    fun sharingIssuedKey(from: AIProviderKind): AISettings {
+        val key = configuration(from).apiKey.trim()
+        if (!isIssuedKey(key)) return this
+        val other = configuration(from.other)
+        val otherKey = other.apiKey.trim()
+        if (other.baseURL.isNotBlank() || (otherKey.isNotEmpty() && !isIssuedKey(otherKey))) return this
+        return withConfiguration(from.other, other.copy(apiKey = key))
+    }
+
     /** The provider chosen in 接口设置; text and voice both use it (`voiceProvider` mirrors it for sync). */
     val provider: AIProviderKind get() = textProvider
 
@@ -103,4 +116,9 @@ data class AISettings(
         gemini = gemini.sanitized(),
         openai = openai.sanitized(),
     )
+
+    companion object {
+        /** A key LingDaily issued (`ld-…`): through the Tokyo relay it works for both providers. */
+        fun isIssuedKey(key: String): Boolean = key.trim().startsWith("ld-")
+    }
 }

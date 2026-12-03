@@ -6,9 +6,10 @@ enum AIProviderKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String { self == .gemini ? "Google Gemini" : "OpenAI" }
 
-    /// Prefilled newest models (checked end to end with the app's real requests on 2026-11-28).
+    /// Prefilled newest models (checked end to end with the app's real requests on 2026-11-28;
+    /// gemini-4-live with the same Live setup on 2026-12-03).
     var defaultTextModel: String { self == .gemini ? "gemini-3.8-flash" : "gpt-6.2-sol" }
-    var defaultLiveModel: String { self == .gemini ? "gemini-3.8-live" : "gpt-realtime-2.1" }
+    var defaultLiveModel: String { self == .gemini ? "gemini-4-live" : "gpt-realtime-2.1" }
     var other: AIProviderKind { self == .gemini ? .openai : .gemini }
 }
 

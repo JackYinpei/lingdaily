@@ -9,9 +9,9 @@ export const HOST_B = "DD";
 
 const CHUNK_NAMES = ["intro", "world", "tech", "business", "outro"];
 
-// Gemini 3.7 uses thinking levels instead of numeric thinking budgets. Keep the
-// numeric budget only for the 2.5 fallback, whose thinking tokens share the
-// output cap with the visible JSON body.
+// Gemini 3.6+ uses thinking levels instead of numeric thinking budgets. Keep the
+// numeric budget only for 2.5 models (if configured), whose thinking tokens share
+// the output cap with the visible JSON body.
 const THINKING_LEVEL = "medium";
 const THINKING_BUDGET = 4000;
 const MAX_OUTPUT_TOKENS = 32000;
@@ -19,8 +19,8 @@ const MAX_OUTPUT_TOKENS = 32000;
 // Retry transient failures with backoff instead of burning the correction
 // budget on them, and fail over if the primary stays overloaded.
 // Both models are overridable so ops can swap them without a redeploy.
-const PRIMARY_MODEL = (process.env.PODCAST_SCRIPT_MODEL || "gemini-3.7-flash").trim();
-const FALLBACK_MODEL = (process.env.PODCAST_SCRIPT_FALLBACK_MODEL ?? "gemini-2.5-flash").trim();
+const PRIMARY_MODEL = (process.env.PODCAST_SCRIPT_MODEL || "gemini-3.8-flash").trim();
+const FALLBACK_MODEL = (process.env.PODCAST_SCRIPT_FALLBACK_MODEL ?? "gemini-3.6-flash").trim();
 const SCRIPT_MODELS = [PRIMARY_MODEL, FALLBACK_MODEL].filter(
   (model, index, all) => model && all.indexOf(model) === index,
 );
@@ -359,7 +359,7 @@ function buildContents(userMessage, previousRaw, validationError) {
   const previousResponse = previousRaw
     ? `\n\n<previous_response>\n${previousRaw}\n</previous_response>`
     : "";
-  // Gemini 3.7 does not accept a prefilled model turn. Put the rejected draft
+  // Gemini 3.6+ does not accept a prefilled model turn. Put the rejected draft
   // in the new user request so the final turn is always non-empty user text.
   return [{
     role: "user",

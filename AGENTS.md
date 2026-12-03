@@ -226,14 +226,16 @@ iOS 与 Android 同规则（`PartnerVoice` / `NativeLanguageScore` / `ZeroNative
    退回本地 manifest 兼容模式。
 3. 抓取 world/tech/business 新闻（每类目最多 4 次退避重试；任一类目最终为空则
    整次失败，避免模型凭空编新闻），调 Gemini 生成严格 JSON 脚本。
-4. 对 intro/world/tech/business/outro 五个 chunk 分别调 Gemini multi-speaker TTS
-   （最多 3 段并行、长段先开始，`PODCAST_TTS_CONCURRENCY` 可调）：拼接响应内全部音频
-   part、裁剪首尾静音，并按文稿估算时长逐轮校验（下限约 0.4x 朗读时长，上限 1.6x + 10 秒）；单次调用超过
-   150 秒（`PODCAST_TTS_CALL_TIMEOUT_MS`）、过载或校验失败会在同一模型上退避重试。
-   **同一期只用一个 TTS 模型**：某段在主模型上用尽重试时，整期改用稳定模型重新合成，
-   绝不逐段混用（两代模型同名音色听感不同）。拼接前每段按说话音量（有声 50 ms 帧 RMS
-   中位数）统一到 −19 dBFS 并软限幅，消除分段生成的音量跳变
-   （`PODCAST_TTS_MODEL` / `PODCAST_TTS_FALLBACK_MODEL` 可覆盖）。
+4. 逐句用 OpenAI Realtime 配音（`app/lib/podcast/tts-openai.js`，默认 `gpt-realtime-2.1-mini`，LL=`marin`、
+   DD=`cedar`；OpenAI 的 Speech API TTS 模型 2027-01-06 下线，官方替代只走 Realtime）。每句开一个新 WebSocket
+   会话（音色一旦出声就不能改），朗读规则与 `PODCAST_TTS_STYLE` 放在会话 instructions，句子本身只作为
+   out-of-band response 的 user 输入，不拼进指令。实时模型是“说话”不是“照读”，所以每个 take 都用模型
+   自己的输出字幕和原稿比对（只比字母和数字）：完全一致直接用；相似度 ≥ 0.9 的近似 take 先保留、再最多
+   试两次求逐字一致；更低算读错并重试（每句最多 3 个坏 take）。认证/权限/无效请求错误不重试，错误只记
+   type.code，不带供应商原文。另按文稿估算时长校验（下限约 0.4x 朗读时长，上限 1.6x + 10 秒），通过的原始
+   PCM 写入私有缓存，失败重跑只补缺的句子。拼接前每句按说话音量（有声 50 ms 帧 RMS 中位数）统一到
+   −19 dBFS 并软限幅（`PODCAST_OPENAI_TTS_MODEL` / `PODCAST_OPENAI_VOICE_LL/DD` / `PODCAST_TTS_CONCURRENCY`
+   可覆盖，运维说明见 `docs/podcast-tts.md`）。
 5. PCM 在 Node 内用 lamejs 编码为 96 kbps MP3，不依赖 ffmpeg。
 6. MP3 上传 COS，DB 更新为 `completed`，再尽力更新本地 TXT/MP3/manifest/RSS 镜像。
 
@@ -457,7 +459,7 @@ completed 只有 force 可重领，进行中租约超过 30 分钟可重领。
 - 原生Live音色：每个角色按名字固定一个预置音色（`app/lib/ios/live.js`），签发被拒时回退 `Aoede`；`GEMINI_LIVE_VOICE` 可强制所有角色同一音色。BYOK App 不经过这里，学习者选的音色见上文「对方的声音」。
 - Supabase 公开配置：`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`。
 - Supabase 服务端密钥：`SUPABASE_SERVICE_ROLE_KEY`。
-- 播客：`PODCAST_SECRET`, `PODCAST_TIMEZONE`, `PODCAST_PUBLIC_URL`, COS 配置。
+- 播客：`PODCAST_SECRET`, `PODCAST_TIMEZONE`, `PODCAST_PUBLIC_URL`, COS 配置；配音用的 `OPENAI_API_KEY`（仅服务端，可选 `OPENAI_BASE_URL`）。脚本仍走 Gemini。
 
 不变规则：
 
@@ -507,6 +509,8 @@ npm run check
 - Live 内部指令/开场：`tests/talk/liveInstructions.test.js`；文字发送：`tests/talk/textSubmission.test.js`。
 - 首页：`tests/home.test.js`；注册落点与新手引导：`tests/lib/signupOnboarding.test.js`。
 - 播客 prompt/shownotes/RSS：`tests/podcast/*.test.js`。
+- 播客真实配音抽查（会花 OpenAI 额度，只在明确需要时跑）：`LINGDAILY_LIVE_TTS=1 LINGDAILY_SAMPLE_SCRIPT=<含 chunks 的脚本 JSON>
+  LINGDAILY_SAMPLE_DIR=<输出目录> npx vitest run tests/podcast/tts-live.test.js`，需要 `OPENAI_API_KEY`；第二遍必须全部命中缓存。
 - 任何 schema/RLS/RPC/SQL 变更：`npm run test:migrations`，并更新生产 fixture、
   preflight 和 postflight。
 

@@ -102,7 +102,7 @@ Native/support language: ${nativeLanguage.label} (${nativeLanguage.code})
 Make the scenario specific and detailed. Avoid generic placeholder descriptions.`;
 
     const result = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       config: {
         systemInstruction: systemPrompt,
         temperature: 0.8,

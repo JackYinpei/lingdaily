@@ -270,7 +270,7 @@ describe('stuck-in-call suggestion', () => {
   it('uses its own model setting, falling back to the practice model', async () => {
     generate.mockResolvedValue({ text: JSON.stringify(suggestion), candidates: [{ finishReason: 'STOP' }], modelVersion: 'test-model' })
     await POST_SUGGEST(suggestRequest(input()))
-    expect(generate.mock.calls.at(-1)[0].model).toBe('gemini-3.1-flash-lite')
+    expect(generate.mock.calls.at(-1)[0].model).toBe('gemini-3.5-flash-lite')
     vi.stubEnv('GEMINI_SUGGEST_MODEL', 'gemini-3.8-flash')
     await POST_SUGGEST(suggestRequest(input()))
     expect(generate.mock.calls.at(-1)[0].model).toBe('gemini-3.8-flash')

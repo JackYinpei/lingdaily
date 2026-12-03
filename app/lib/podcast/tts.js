@@ -3,7 +3,7 @@ import { writeFile, rename, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import Mp3Encoder from "@breezystack/lamejs";
 import { countHanCharacters, countLatinWords } from "./script.js";
-import { synthesizeTurns } from "./tts-rest.js";
+import { synthesizeTurns } from "./tts-openai.js";
 
 const SAMPLE_RATE = 24000;
 const CHANNELS = 1;

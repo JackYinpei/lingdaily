@@ -15,9 +15,10 @@ enum class AIProviderKind {
     val shortTitle: String get() = if (this == GEMINI) "Gemini" else "OpenAI"
     val other: AIProviderKind get() = if (this == GEMINI) OPENAI else GEMINI
 
-    /** Prefilled newest models (checked end to end with the app's real requests on 2026-11-28). */
+    /** Prefilled newest models (checked end to end with the app's real requests on 2026-11-28;
+     *  gemini-4-live with the same Live setup on 2026-12-03). */
     val defaultTextModel: String get() = if (this == GEMINI) "gemini-3.8-flash" else "gpt-6.2-sol"
-    val defaultLiveModel: String get() = if (this == GEMINI) "gemini-3.8-live" else "gpt-realtime-2.1"
+    val defaultLiveModel: String get() = if (this == GEMINI) "gemini-4-live" else "gpt-realtime-2.1"
 }
 
 @Serializable

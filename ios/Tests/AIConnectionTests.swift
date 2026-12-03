@@ -134,7 +134,7 @@ final class AIConnectionTests: XCTestCase {
         XCTAssertEqual(settings.resolvedText?.config.textModel, "gpt-6.2-sol")
         XCTAssertEqual(settings.resolvedVoice?.config.liveModel, "gpt-realtime-2.1")
         XCTAssertEqual(settings.withDefaultModels().gemini.textModel, "gemini-3.8-flash")
-        XCTAssertEqual(settings.withDefaultModels().gemini.liveModel, "gemini-3.8-live")
+        XCTAssertEqual(settings.withDefaultModels().gemini.liveModel, "gemini-4-live")
         let api = PracticeAPIClient(accountSession: { nil }, aiSettings: { settings }, aiTransport: { [self] request in
             recorder.record(request)
             return try reply(["choices": [["finish_reason": "stop", "message": ["content": "{\"translation\":\"早上好。\"}"]]]], for: request)

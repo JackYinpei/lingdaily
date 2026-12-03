@@ -46,6 +46,10 @@ object DirectAI {
      */
     const val DEFAULT_GEMINI_BASE_URL = "https://lingdailyapi-jp.yasobi.xyz"
     const val DEFAULT_OPENAI_BASE_URL = "https://lingdailyapi-jp.yasobi.xyz/openai"
+    /** Read-aloud in Gemini mode: a TTS model, since a text model answers the line instead of speaking it. */
+    const val GEMINI_SPEECH_MODEL = "gemini-3.8-flash-tts"
+    /** Dictation in OpenAI mode (whisper-1 shuts down on 2027-02-26). */
+    const val OPENAI_TRANSCRIBE_MODEL = "gpt-transcribe"
 
     // ---- Endpoint normalization ----
 
@@ -143,9 +147,6 @@ object DirectAI {
 
     fun openAIModelsURL(baseURL: String): String =
         "${normalizeOpenAIV1BaseURL(baseURL)}/models"
-
-    fun openAISpeechURL(baseURL: String): String =
-        "${normalizeOpenAIV1BaseURL(baseURL)}/audio/speech"
 
     fun openAITranscriptionsURL(baseURL: String): String =
         "${normalizeOpenAIV1BaseURL(baseURL)}/audio/transcriptions"
@@ -302,9 +303,11 @@ object DirectAI {
         for (element in parts) {
             val inline = (element as? JsonObject)?.get("inlineData") as? JsonObject ?: continue
             val mime = (inline["mimeType"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty().lowercase()
-            if (!mime.startsWith("audio/pcm") && !mime.startsWith("audio/l16")) continue
+            val wav = mime.startsWith("audio/wav") || mime.startsWith("audio/x-wav")
+            if (!wav && !mime.startsWith("audio/pcm") && !mime.startsWith("audio/l16")) continue
             val data = (inline["data"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: continue
-            val decoded = runCatching { Base64.getDecoder().decode(data) }.getOrNull() ?: continue
+            val raw = runCatching { Base64.getDecoder().decode(data) }.getOrNull() ?: continue
+            val decoded = if (wav) wavPcm24k(raw) ?: throw PracticeNetworkException.invalidReply() else raw
             chunks += decoded
             total += decoded.size
         }
@@ -316,6 +319,28 @@ object DirectAI {
             offset += chunk.size
         }
         return pcm
+    }
+
+    /** The PCM data of a 24 kHz mono PCM16 WAV (Gemini 3.8 TTS replies in WAV), or null for any other format. */
+    fun wavPcm24k(wav: ByteArray): ByteArray? {
+        val buffer = java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        if (wav.size < 12 || String(wav, 0, 4, Charsets.US_ASCII) != "RIFF" || String(wav, 8, 4, Charsets.US_ASCII) != "WAVE") return null
+        var offset = 12
+        var format = false
+        while (offset + 8 <= wav.size) {
+            val id = String(wav, offset, 4, Charsets.US_ASCII)
+            val size = buffer.getInt(offset + 4)
+            val start = offset + 8
+            if (size < 0 || start + size > wav.size) return null
+            if (id == "fmt ") {
+                format = size >= 16 && buffer.getShort(start).toInt() == 1 && buffer.getShort(start + 2).toInt() == 1 &&
+                    buffer.getInt(start + 4) == 24_000 && buffer.getShort(start + 14).toInt() == 16
+                if (!format) return null
+            }
+            if (id == "data") return if (format) wav.copyOfRange(start, start + size) else null
+            offset = start + size + (size % 2)
+        }
+        return null
     }
 
     fun buildOpenAIChatCompletionBody(

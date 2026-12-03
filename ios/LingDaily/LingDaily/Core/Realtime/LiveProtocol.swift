@@ -410,7 +410,8 @@ enum LiveCodec {
     }
 
     /// Learner speech transcription inside the GA Realtime session (the beta `OpenAI-Beta: realtime=v1` interface was shut down on 2026-05-12).
-    static let openAITranscriptionModel = "gpt-4o-mini-transcribe"
+    /// gpt-transcribe starts after each committed turn, like gpt-4o-mini-transcribe did (that one shuts down on 2027-02-26).
+    static let openAITranscriptionModel = "gpt-transcribe"
 
     /// 试听 setup: the chosen voice and a one-line instruction; no tools and no microphone.
     static func geminiSampleSetup(model: String, voiceName: String) throws -> String {

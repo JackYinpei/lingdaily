@@ -354,7 +354,7 @@ export class GeminiLiveServiceImpl {
         }
 
         // Build WebSocket URL — use proxy base URL if configured
-        const MODEL = "gemini-3.1-flash-live-preview";
+        const MODEL = "gemini-4-live";
         const wsPath = `/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=${token}`;
         const configuredBase = process.env.NEXT_PUBLIC_GEMINI_BASE_URL;
         const wsBase = configuredBase

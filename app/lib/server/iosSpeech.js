@@ -27,7 +27,7 @@ export const speechRequestSchema = z.object({
   partner: z.string().trim().max(60).optional(),
 }).strict()
 
-export const speechModel = () => (process.env.GEMINI_SPEECH_MODEL || process.env.PODCAST_TTS_MODEL || 'gemini-3.8-flash-tts').trim()
+export const speechModel = () => (process.env.GEMINI_SPEECH_MODEL || 'gemini-3.8-flash-tts').trim()
 export const transcribeModel = () => process.env.GEMINI_TRANSCRIBE_MODEL?.trim() || practiceModel()
 
 function geminiClient(timeout) {
@@ -49,11 +49,28 @@ function pcmToMp3(pcm) {
   return Buffer.concat(parts)
 }
 
-/** Gemini returns 24 kHz mono PCM16 (`audio/L16` or `audio/pcm`), possibly in several parts. */
+/** The samples of a PCM16 mono 24 kHz WAV, or null for any other layout. */
+function wavSamples(wav) {
+  if (wav.length < 12 || wav.toString('latin1', 0, 4) !== 'RIFF' || wav.toString('latin1', 8, 12) !== 'WAVE') return null
+  let format = false
+  for (let offset = 12; offset + 8 <= wav.length;) {
+    const id = wav.toString('latin1', offset, offset + 4), size = wav.readUInt32LE(offset + 4), start = offset + 8
+    if (start + size > wav.length) return null
+    if (id === 'fmt ') format = size >= 16 && wav.readUInt16LE(start) === 1 && wav.readUInt16LE(start + 2) === 1 && wav.readUInt32LE(start + 4) === SAMPLE_RATE && wav.readUInt16LE(start + 14) === 16
+    if (id === 'data') return format ? wav.subarray(start, start + size) : null
+    offset = start + size + (size % 2)
+  }
+  return null
+}
+
+/** 24 kHz mono PCM16 from Gemini, as raw `audio/L16` / `audio/pcm` parts or (Gemini 3.8 TTS) WAV, possibly in several parts. */
 function pcmFrom(response) {
   const chunks = (response?.candidates?.[0]?.content?.parts || [])
-    .filter(part => typeof part?.inlineData?.data === 'string' && /^audio\/(l16|pcm)/i.test(part.inlineData.mimeType || ''))
-    .map(part => Buffer.from(part.inlineData.data, 'base64'))
+    .filter(part => typeof part?.inlineData?.data === 'string' && /^audio\/(l16|pcm|wav|x-wav)/i.test(part.inlineData.mimeType || ''))
+    .map(part => {
+      const bytes = Buffer.from(part.inlineData.data, 'base64')
+      return /^audio\/(x-)?wav/i.test(part.inlineData.mimeType) ? wavSamples(bytes) ?? Buffer.alloc(0) : bytes
+    })
   const pcm = Buffer.concat(chunks)
   if (!pcm.length || pcm.length % 2) throw new PracticeAPIError(502, 'INVALID_REPLY', '这句话没能读出来，请重试。')
   // Int16Array needs an aligned copy.

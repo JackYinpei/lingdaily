@@ -69,8 +69,11 @@ describe('/api/translate headline cache', () => {
     auth.mockResolvedValue({ user: { id: 'user-2' } })
     expect((await (await translate('Headline')).json()).translation).toBe('标题')
     expect(generateContent).toHaveBeenCalledTimes(1)
-    const { config } = generateContent.mock.calls[0][0]
-    expect(config).toMatchObject({ temperature: 0, maxOutputTokens: 256, thinkingConfig: { thinkingBudget: 0 } })
+    const { model, config } = generateContent.mock.calls[0][0]
+    // 3.5 Flash-Lite already defaults to minimal thinking; only 2.5 models need a zero budget.
+    expect(model).toBe('gemini-3.5-flash-lite')
+    expect(config).toMatchObject({ temperature: 0, maxOutputTokens: 256 })
+    expect(config).not.toHaveProperty('thinkingConfig')
     expect(config.abortSignal).toBeInstanceOf(AbortSignal)
 
     await translate('Headline', 'ja')

@@ -21,7 +21,7 @@ export const liveActivityDetection = pauseMs => ({
   silenceDurationMs: livePauseMs(pauseMs),
 })
 
-export const liveModel = () => process.env.GEMINI_LIVE_MODEL?.trim() || 'gemini-3.1-flash-live-preview'
+export const liveModel = () => process.env.GEMINI_LIVE_MODEL?.trim() || 'gemini-4-live'
 
 export async function issueLiveToken(body) {
   let wsURL

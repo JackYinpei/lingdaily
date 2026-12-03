@@ -61,6 +61,17 @@ describe('read-aloud', () => {
     expect(request.config.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Puck') // Alex's voice in calls
     expect(usage).toHaveBeenCalledWith(userA, 'practice', expect.any(String), expect.objectContaining({ total: 30 }))
   })
+  it('reads the WAV that Gemini 3.8 TTS returns and refuses other WAV layouts', async () => {
+    const tts = (rate = 24000) => ({ inlineData: { mimeType: 'audio/wav', data: wav({ rate, seconds: 0.5 }).toString('base64') } })
+    generate.mockResolvedValueOnce({ candidates: [{ content: { parts: [tts()] } }] })
+    const token = await bearer()
+    const response = await speech({ text: 'Nice to meet you.', partner: 'Alex' }, token)
+    expect(response.status).toBe(200)
+    expect(Buffer.from(await response.arrayBuffer()).length).toBeGreaterThan(500)
+    expect(generate.mock.calls[0][0].model).toBe('gemini-3.8-flash-tts')
+    generate.mockResolvedValueOnce({ candidates: [{ content: { parts: [tts(16000)] } }] })
+    expect((await speech({ text: 'A different line.', partner: 'Alex' }, token)).status).toBe(502)
+  })
   it('requires a session, a bounded text and real audio back', async () => {
     expect((await speech({ text: 'Hi' })).status).toBe(401)
     const token = await bearer()

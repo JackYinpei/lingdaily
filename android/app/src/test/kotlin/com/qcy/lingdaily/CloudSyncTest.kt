@@ -309,7 +309,7 @@ class CloudSyncTest {
         assertEquals("sk-test", keyOnly.resolvedText?.apiKey)
         assertEquals(AIProviderKind.OPENAI.defaultTextModel, keyOnly.resolvedText?.textModel)
         assertEquals(AIProviderKind.OPENAI.defaultLiveModel, keyOnly.resolvedVoice?.liveModel)
-        assertEquals("gemini-3.8-live", keyOnly.withDefaultModels().gemini.liveModel)
+        assertEquals("gemini-4-live", keyOnly.withDefaultModels().gemini.liveModel)
 
         // Text and voice both follow the provider chosen in 接口设置, with no fallback to the other one.
         val otherProviderOnly = keyOnly.copy(textProvider = AIProviderKind.GEMINI, voiceProvider = AIProviderKind.OPENAI)

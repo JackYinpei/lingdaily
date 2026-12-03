@@ -50,7 +50,7 @@ export async function POST(request) {
     const ai = createServerGeminiClient()
     if (!ai) return Response.json({ error: 'Gemini API key is not configured' }, { status: 500 })
 
-    const model = process.env.GEMINI_TRANSLATION_MODEL || 'gemini-2.5-flash'
+    const model = process.env.GEMINI_TRANSLATION_MODEL || 'gemini-3.5-flash-lite'
     const key = `${model}\u001f${targetLanguage.code}\u001f${text}`
     let translation = cachedTranslation(key)
     if (!translation) {

@@ -180,7 +180,7 @@ describe("podcast script generation", () => {
     expect(result.episode_summary).toContain("\n\n");
     expect(generateContent).toHaveBeenCalledTimes(2);
     expect(generateContent.mock.calls[0][0].config.responseMimeType).toBe("application/json");
-    expect(generateContent.mock.calls[0][0].model).toBe("gemini-3.7-flash");
+    expect(generateContent.mock.calls[0][0].model).toBe("gemini-3.8-flash");
     expect(generateContent.mock.calls[0][0].config).not.toHaveProperty("temperature");
     expect(generateContent.mock.calls[0][0].config.thinkingConfig).toEqual({
       thinkingLevel: "medium",
@@ -262,10 +262,10 @@ describe("podcast script generation", () => {
       expect(result.episode_summary).toContain("\n\n");
       expect(generateContent).toHaveBeenCalledTimes(3);
       const models = generateContent.mock.calls.map((call) => call[0].model);
-      expect(models[0]).toBe("gemini-3.7-flash");
-      expect(models[2]).toBe("gemini-2.5-flash");
+      expect(models[0]).toBe("gemini-3.8-flash");
+      expect(models[2]).toBe("gemini-3.6-flash");
       expect(generateContent.mock.calls[2][0].config.thinkingConfig).toEqual({
-        thinkingBudget: 4000,
+        thinkingLevel: "medium",
       });
     } finally {
       vi.useRealTimers();

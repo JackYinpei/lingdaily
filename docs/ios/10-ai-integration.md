@@ -100,11 +100,11 @@ Live 建立后的开场信号由 `LiveKickoff` 决定：新会话请对方开场
 
 ## App 内模型切换（2026-10-05）
 
-所有登录用户可在「我的 → AI 模型」按功能（文字对话、卡住时的建议、单句翻译、语音通话）选择模型，选择存在本机 UserDefaults（`aiModel.<feature>`，空=服务端默认）。可选清单只在服务端 `app/lib/ios/models.js` 维护并由 `GET /api/ios/models` 下发；practice/translate/suggest/live-token 请求可带 `model`，服务端 `resolveModel` 只接受清单内或服务端默认的模型，其余一律回退默认（不报错、也不进入提示词），客户端无法调用清单外模型。服务端默认仍由 `GEMINI_PRACTICE_MODEL / GEMINI_SUGGEST_MODEL / GEMINI_TRANSLATE_MODEL / GEMINI_LIVE_MODEL` 配置。清单内每个模型均于 2026-10-05 用项目真实提示词实测：文字 `gemini-3.1-flash-lite`（~3s）、`gemini-3.5-flash-lite`（~1.2s）、`gemini-3.8-flash`（常 503、计费思考）；语音 `gemini-3.1-flash-live-preview`、`gemini-3.8-live`、`gemini-2.5-flash-native-audio-latest` 均以完整 Live 配置跑通一轮。
+所有登录用户可在「我的 → AI 模型」按功能（文字对话、卡住时的建议、单句翻译、语音通话）选择模型，选择存在本机 UserDefaults（`aiModel.<feature>`，空=服务端默认）。可选清单只在服务端 `app/lib/ios/models.js` 维护并由 `GET /api/ios/models` 下发；practice/translate/suggest/live-token 请求可带 `model`，服务端 `resolveModel` 只接受清单内或服务端默认的模型，其余一律回退默认（不报错、也不进入提示词），客户端无法调用清单外模型。服务端默认仍由 `GEMINI_PRACTICE_MODEL / GEMINI_SUGGEST_MODEL / GEMINI_TRANSLATE_MODEL / GEMINI_LIVE_MODEL` 配置。清单内每个模型均于 2026-10-05 用项目真实提示词实测：文字 `gemini-3.1-flash-lite`（~3s）、`gemini-3.5-flash-lite`（~1.2s）、`gemini-3.8-flash`（常 503、计费思考）；语音 `gemini-3.1-flash-live-preview`、`gemini-3.8-live`、`gemini-2.5-flash-native-audio-latest` 均以完整 Live 配置跑通一轮。2026-12-03 起按官方弃用表调整：文字去掉 `gemini-3.1-flash-lite`（2027-05-07 下线，默认改为推荐替代 `gemini-3.5-flash-lite`），语音去掉 `gemini-2.5-flash-native-audio-latest`（2.5 原生音频 2027-03-31 下线）、新增并默认 `gemini-4-live`（受约束 v1alpha token + 东京中转实测开场出声）。
 
 ## 通话中卡住时的回复建议（2026-10-05）
 
-Live 通话中，对方一句结束（服务端 turnComplete，通常早于播放结束）就在后台预生成建议（失败自动重试一次，每句一次）；对方说完后学习者 8 秒未开口且该句尚未回答，或学习者点「卡住了？」时直接展示预生成结果（未就绪则等待，均失败时手动请求才提示重试）。建议模型由服务端 `GEMINI_SUGGEST_MODEL` 配置，默认同练习模型 `gemini-3.1-flash-lite`：2026-10-05 实测 3/3 成功、约 3–4 秒、无思考 token；`gemini-3.8-flash` 3 次中 2 次 503 高负载，成功那次另有 443 个计费思考 token，故未采用。接口 `POST /api/ios/suggest`（场景、目标、当前任务与最近 12 句作为数据传入，文字模型生成）。返回 `hint`（中文：该说什么，不是整句翻译）、`keywords`、`reply`（学习者视角英文参考句）和 `meaning`。卡片先显示中文提示与关键词，点「看参考说法」才展开英文，保留自己组织句子的练习。每句对方台词自动最多提示一次；学习者开口或对方开始说下一句时卡片收起；建议不落库、不同步。静音时不自动提示。
+Live 通话中，对方一句结束（服务端 turnComplete，通常早于播放结束）就在后台预生成建议（失败自动重试一次，每句一次）；对方说完后学习者 8 秒未开口且该句尚未回答，或学习者点「卡住了？」时直接展示预生成结果（未就绪则等待，均失败时手动请求才提示重试）。建议模型由服务端 `GEMINI_SUGGEST_MODEL` 配置，默认同练习模型（2026-12-03 起为 `gemini-3.5-flash-lite`，此前为 `gemini-3.1-flash-lite`）：2026-10-05 对 `gemini-3.1-flash-lite` 实测 3/3 成功、约 3–4 秒、无思考 token；`gemini-3.8-flash` 3 次中 2 次 503 高负载，成功那次另有 443 个计费思考 token，故未采用。接口 `POST /api/ios/suggest`（场景、目标、当前任务与最近 12 句作为数据传入，文字模型生成）。返回 `hint`（中文：该说什么，不是整句翻译）、`keywords`、`reply`（学习者视角英文参考句）和 `meaning`。卡片先显示中文提示与关键词，点「看参考说法」才展开英文，保留自己组织句子的练习。每句对方台词自动最多提示一次；学习者开口或对方开始说下一句时卡片收起；建议不落库、不同步。静音时不自动提示。
 
 ## 外放回声与角色串位（2026-10-05）
 
@@ -172,7 +172,7 @@ App 端 `SyncLedger`（Core/Persistence/CloudSync.swift，纯逻辑有单测）�
 
 请求：`scenario { title ≤100, partner ≤80, partnerRole ≤100, setting ≤1000, goals: 恰好3个非空字符串≤200 }`；可选 `goal≤100 / context≤500 / stepIndex:0..2 / messages:最近最多12条 {role:user|partner,text≤2000}`。后两项用于用户手动重新连接时提供背景，不是供应商会话恢复。
 
-响应：`{ token, model, wsURL, expiresAt }`，`Cache-Control:no-store`。`token` 是临时凭据，App 只在内存使用；无 Gemini Key 或配对凭据回传。模型来自 `GEMINI_LIVE_MODEL`，默认 `gemini-3.1-flash-live-preview`；token仍从官方签发端点取得，WebSocket由服务端的`GEMINI_LIVE_WS_BASE_URL`选择官方地址或受控中转（见本节末尾）。独立于网页代理配置，客户端不能指定地址。开发签发最多2个并发、每分钟6次；不缓存或合并 token（`uses:1` 不可复用）。这约束签发频率，不是语音会话的可信计费配额。
+响应：`{ token, model, wsURL, expiresAt }`，`Cache-Control:no-store`。`token` 是临时凭据，App 只在内存使用；无 Gemini Key 或配对凭据回传。模型来自 `GEMINI_LIVE_MODEL`，默认 `gemini-4-live`（2026-12-03 前为 `gemini-3.1-flash-live-preview`）；token仍从官方签发端点取得，WebSocket由服务端的`GEMINI_LIVE_WS_BASE_URL`选择官方地址或受控中转（见本节末尾）。独立于网页代理配置，客户端不能指定地址。开发签发最多2个并发、每分钟6次；不缓存或合并 token（`uses:1` 不可复用）。这约束签发频率，不是语音会话的可信计费配额。
 
 `@google/genai` 现有 SDK 的 `CreateAuthTokenConfig.liveConnectConstraints = { model, config }` 用于锁定模型和 Live 配置；省略 `lockAdditionalFields` 使用 SDK 的全部配置锁定行为。锁定 AUDIO、Aoede、服务端 systemInstruction、工具、双向转录和自动 VAD。`uses:1`，有效30分钟，新建连接窗口2分钟，v1alpha constrained endpoint。中文教练规则放入服务端指令，所有客户端场景/目标/背景/字幕和用户语音明确作为不可信练习数据。签发失败不会降级成无约束 token。
 

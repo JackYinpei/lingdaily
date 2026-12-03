@@ -422,8 +422,11 @@ object OpenAIRealtimeCodec {
         "conversation_already_has_active_response",
     )
 
-    /** Learner speech transcription inside the GA Realtime session (the beta `OpenAI-Beta: realtime=v1` interface was shut down on 2026-05-12). */
-    const val TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe"
+    /**
+     * Learner speech transcription inside the GA Realtime session (the beta `OpenAI-Beta: realtime=v1` interface was shut down on 2026-05-12).
+     * gpt-transcribe starts after each committed turn, like gpt-4o-mini-transcribe did (that one shuts down on 2027-02-26).
+     */
+    const val TRANSCRIPTION_MODEL = "gpt-transcribe"
 
     fun sessionUpdate(instructions: String, voice: String, pauseMs: Int = LivePause.STANDARD): String = buildJsonObject {
         put("type", "session.update")

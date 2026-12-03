@@ -64,7 +64,7 @@ describe('token accounting', () => {
       scenario: { title: 'T', partner: 'Alex', partnerRole: 'c', setting: 's', goals: ['a', 'b', 'c'] }, messages: [{ role: 'partner', text: 'Hi?' }] })
     expect(response.status).toBe(200)
     await flush()
-    expect(db.rows).toEqual([expect.objectContaining({ user_id: userA, feature: 'suggest', model: 'gemini-3.1-flash-lite',
+    expect(db.rows).toEqual([expect.objectContaining({ user_id: userA, feature: 'suggest', model: 'gemini-3.5-flash-lite',
       input_tokens: 610, output_tokens: 90, thinking_tokens: 40, total_tokens: 740 })])
   })
 

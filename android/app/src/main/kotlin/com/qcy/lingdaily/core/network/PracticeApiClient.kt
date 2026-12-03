@@ -7,6 +7,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -25,6 +26,8 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import com.qcy.lingdaily.core.audio.wavFile
 import com.qcy.lingdaily.core.model.AIPracticeAction
 import com.qcy.lingdaily.core.model.AIPracticeRequest
@@ -359,21 +362,10 @@ class PracticeApiClient(
         val resolved = settings.resolvedText ?: settings.resolvedVoice
             ?: throw PracticeNetworkException.notConfigured("本机缺少英语语音引擎，请先配置模型接口以使用在线朗读。")
         return when (resolved.provider) {
-            AIProviderKind.OPENAI -> {
-                val body = buildJsonObject {
-                    put("model", "tts-1")
-                    put("voice", voice.openAI)
-                    put("input", line)
-                }.toString().toRequestBody(JSON)
-                val request = Request.Builder()
-                    .url(DirectAI.openAISpeechURL(resolved.baseURL))
-                    .header("Authorization", "Bearer ${resolved.apiKey}")
-                    .post(body)
-                    .build()
-                executeDirect(request, model = "tts-1", maxBytes = 4 * 1024 * 1024)
-            }
+            AIProviderKind.OPENAI -> openAIReadAloud(resolved, line, voice.openAI)
             AIProviderKind.GEMINI -> {
-                val model = resolved.textModel.ifEmpty { resolved.liveModel }
+                // The learner's text model would answer the line instead of speaking it.
+                val model = DirectAI.GEMINI_SPEECH_MODEL
                 val body = DirectAI.buildGeminiSpeechBody(line, voice.id).toRequestBody(JSON)
                 val request = Request.Builder()
                     .url(DirectAI.geminiGenerateContentURL(resolved.baseURL, model))
@@ -404,14 +396,14 @@ class PracticeApiClient(
                 AIProviderKind.OPENAI -> {
                     val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                         .addFormDataPart("file", "speech.wav", wav.toRequestBody(WAV))
-                        .addFormDataPart("model", "whisper-1")
+                        .addFormDataPart("model", DirectAI.OPENAI_TRANSCRIBE_MODEL)
                         .build()
                     val request = Request.Builder()
                         .url(DirectAI.openAITranscriptionsURL(resolved.baseURL))
                         .header("Authorization", "Bearer ${resolved.apiKey}")
                         .post(multipart)
                         .build()
-                    val reply = executeDirect(request, model = "whisper-1", maxBytes = 64 * 1024).decodeToString()
+                    val reply = executeDirect(request, model = DirectAI.OPENAI_TRANSCRIBE_MODEL, maxBytes = 64 * 1024).decodeToString()
                     DirectAI.parseTranscript(reply)
                 }
             }
@@ -423,6 +415,56 @@ class PracticeApiClient(
             throw PracticeNetworkException.invalidReply("没能听清楚，请再说一次或打字输入。")
         }
     }
+
+    /** Up to two takes; a take whose transcript does not match the line is never played. */
+    private suspend fun openAIReadAloud(resolved: ResolvedProvider, line: String, voice: String): ByteArray {
+        repeat(2) {
+            val take = withTimeoutOrNull(READ_ALOUD_TIMEOUT_MS) { realtimeTake(resolved, line, voice) }
+                ?: throw PracticeNetworkException.unavailable()
+            if (OpenAIReadAloud.similarity(line, take.transcript) >= OpenAIReadAloud.MIN_SIMILARITY) {
+                return wavFile(take.pcm, sampleRate = OpenAIReadAloud.SAMPLE_RATE)
+            }
+        }
+        throw PracticeNetworkException.invalidReply("这句话没能读出来，请重试。")
+    }
+
+    private suspend fun realtimeTake(resolved: ResolvedProvider, line: String, voice: String): OpenAIReadAloud.Step.Done =
+        suspendCancellableCoroutine { continuation ->
+            val take = OpenAIReadAloud.Take(line, voice)
+            val request = Request.Builder()
+                .url(DirectAI.openAIRealtimeWebSocketURL(resolved.baseURL, OpenAIReadAloud.MODEL))
+                .header("Authorization", "Bearer ${resolved.apiKey}")
+                .build()
+            fun fail(error: PracticeNetworkException) {
+                if (continuation.isActive) continuation.resumeWithException(error)
+            }
+            val socket = http.newWebSocket(request, object : WebSocketListener() {
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    when (val step = take.receive(text)) {
+                        is OpenAIReadAloud.Step.Send -> webSocket.send(step.message)
+                        is OpenAIReadAloud.Step.Done -> {
+                            webSocket.close(1000, null)
+                            if (continuation.isActive) continuation.resume(step)
+                        }
+                        is OpenAIReadAloud.Step.Failed -> {
+                            webSocket.cancel()
+                            fail(step.error)
+                        }
+                        OpenAIReadAloud.Step.Wait -> Unit
+                    }
+                }
+
+                // OpenAI closes a rejected session with a reason such as `invalid_request_error.invalid_api_key`.
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                    webSocket.close(1000, null)
+                    fail(if ('.' in reason) OpenAIReadAloud.mapError(reason.substringAfter('.')) else PracticeNetworkException.unavailable())
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) =
+                    fail(response?.code?.let { DirectAI.mapHttpError(it, OpenAIReadAloud.MODEL) } ?: PracticeNetworkException.unavailable())
+            })
+            continuation.invokeOnCancellation { socket.cancel() }
+        }
 
     private fun validatePracticeRequest(body: AIPracticeRequest) {
         val last = body.messages.lastOrNull()
@@ -598,6 +640,7 @@ class PracticeApiClient(
     companion object {
         private val JSON = "application/json".toMediaType()
         private val WAV = "audio/wav".toMediaType()
+        private const val READ_ALOUD_TIMEOUT_MS = 30_000L
 
         private fun client(callTimeoutSeconds: Long): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

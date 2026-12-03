@@ -43,7 +43,7 @@ export function authorizeDevelopmentPractice(request, env = process.env) {
   }
 }
 
-export function practiceModel() { return process.env.GEMINI_PRACTICE_MODEL || 'gemini-3.1-flash-lite' }
+export function practiceModel() { return process.env.GEMINI_PRACTICE_MODEL || 'gemini-3.5-flash-lite' }
 // Stuck-in-call suggestions are prefetched every partner line, so they default
 // to the cheap, reliable practice model; switchable without an app release.
 export function suggestionModel() { return process.env.GEMINI_SUGGEST_MODEL?.trim() || practiceModel() }

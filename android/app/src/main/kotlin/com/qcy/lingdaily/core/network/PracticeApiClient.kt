@@ -65,9 +65,10 @@ class PracticeNetworkException(val kind: Kind, message: String) : Exception(mess
     }
 }
 
-/** Production service used for optional account auth/sync, built-in scenario catalog and daily podcasts. */
+/** Production services for account sync, podcasts, and the public scenario catalog. */
 object LingDailyService {
     const val BASE_URL = "https://lingdaily.yasobi.xyz"
+    const val CATALOG_BASE_URL = "https://lingdaily.shiying.sh.cn"
 }
 
 /** The AI calls practice features make; screens and controllers take one injected instance. */
@@ -162,7 +163,10 @@ class PracticeApiClient(
 
     /** Built-in scenarios. Public editorial content, so it loads without an account. */
     suspend fun scenarioCatalog(): ScenarioCatalog {
-        val response = sendLingDaily("api/ios/scenarios", null, JsonElement.serializer(), maxBytes = 512 * 1024, bearer = null)
+        val response = sendLingDaily(
+            "scenario-catalog.json", null, JsonElement.serializer(), bearer = null,
+            maxBytes = 512 * 1024, origin = LingDailyService.CATALOG_BASE_URL,
+        )
         val catalog = parseScenarioCatalog(response.toString())
         if (catalog.scenarios.isEmpty()) throw PracticeNetworkException.invalidReply()
         return catalog
@@ -573,16 +577,17 @@ class PracticeApiClient(
         bearer: String?,
         maxBytes: Int = 24 * 1024,
         client: OkHttpClient = http,
-    ): R = decode(reply, sendLingDailyBytes(path, body?.toRequestBody(JSON), bearer, maxBytes, client))
+        origin: String = baseURL,
+    ): R = decode(reply, sendLingDailyBytes("$origin/$path", body?.toRequestBody(JSON), bearer, maxBytes, client))
 
     private suspend fun sendLingDailyBytes(
-        path: String,
+        url: String,
         body: RequestBody?,
         bearer: String?,
         maxBytes: Int,
         client: OkHttpClient = http,
     ): ByteArray {
-        val request = Request.Builder().url("$baseURL/$path").apply {
+        val request = Request.Builder().url(url).apply {
             if (bearer != null) header("Authorization", "Bearer $bearer")
             if (body != null) post(body) else get()
         }.build()

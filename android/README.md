@@ -1,6 +1,6 @@
 # LingDaily Android
 
-原生 Android 版，Kotlin + Jetpack Compose，最低支持 **Android 8.0（API 26）**。与 [iOS 版](../ios/README.md) 一样是 **BYOK（自带接口）口语练习工具**：App 不内置任何模型或 API Key，开箱可浏览全部内置场景、收听每日播客；在「我的 → 接口设置」填入 Google Gemini 和/或 OpenAI 的 Key（可选 Base URL、文字模型、实时语音模型）后，所有 AI 功能由手机直连所配置的接口。线上服务 `https://lingdaily.yasobi.xyz` 只提供公开的场景清单与播客、可选的账号与云同步（练习记录、词库、自建场景和加密的接口设置），同一账号在网页、iPhone 和 Android 看到同一份数据。
+原生 Android 版，Kotlin + Jetpack Compose，最低支持 **Android 8.0（API 26）**。与 [iOS 版](../ios/README.md) 一样是 **BYOK（自带接口）口语练习工具**：App 不内置任何模型或 API Key，开箱可浏览全部内置场景、收听每日播客；在「我的 → 接口设置」填入 Google Gemini 和/或 OpenAI 的 Key（可选 Base URL、文字模型、实时语音模型）后，所有 AI 功能由手机直连所配置的接口。公开场景清单从 `https://lingdaily.shiying.sh.cn/scenario-catalog.json` 刷新，播客、可选账号和云同步（练习记录、词库、自建场景和加密的接口设置）由 `https://lingdaily.yasobi.xyz` 提供。同一账号在网页、iPhone 和 Android 看到同一份数据。
 
 ## 当前状态
 

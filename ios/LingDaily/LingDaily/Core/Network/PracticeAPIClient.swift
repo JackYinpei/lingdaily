@@ -18,9 +18,10 @@ enum PracticeNetworkError: LocalizedError, Equatable {
     }
 }
 
-/// Production service for optional Sign in with Apple sync, public scenario catalog, and public daily podcasts.
+/// Production services for account sync, podcasts, and the public scenario catalog.
 enum LingDailyService {
     static let baseURL = URL(string: "https://lingdaily.yasobi.xyz")!
+    static let catalogBaseURL = URL(string: "https://lingdaily.shiying.sh.cn")!
 }
 
 struct AccountSignInRequest: Encodable {
@@ -139,8 +140,9 @@ final class PracticeAPIClient: PracticeServing {
 
     /// Built-in scenarios. Public editorial content; requires no login.
     func scenarioCatalog() async throws -> (scenarios: [PracticeScenario], extras: [String: ScenarioExtras]) {
-        let response: ScenarioCatalogResponse = try await sendBackend("api/ios/scenarios", Optional<String>.none,
-                                                                      bearer: nil, maxBytes: 512 * 1024, method: "GET")
+        let response: ScenarioCatalogResponse = try await sendBackend("scenario-catalog.json", Optional<String>.none,
+                                                                      bearer: nil, maxBytes: 512 * 1024, method: "GET",
+                                                                      baseURL: LingDailyService.catalogBaseURL)
         let scenarios = response.validScenarios
         guard !scenarios.isEmpty else { throw PracticeNetworkError.invalidReply }
         return (scenarios, response.validExtras)
@@ -456,9 +458,10 @@ final class PracticeAPIClient: PracticeServing {
         decoder: JSONDecoder = JSONDecoder(),
         maxBytes: Int = 24 * 1024,
         method: String = "POST",
-        session: URLSession = PracticeAPIClient.backendSession
+        session: URLSession = PracticeAPIClient.backendSession,
+        baseURL: URL = LingDailyService.baseURL
     ) async throws -> Result {
-        var urlRequest = URLRequest(url: LingDailyService.baseURL.appendingPathComponent(path))
+        var urlRequest = URLRequest(url: baseURL.appendingPathComponent(path))
         urlRequest.httpMethod = method
         if let bearer { urlRequest.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
         if method != "GET" {

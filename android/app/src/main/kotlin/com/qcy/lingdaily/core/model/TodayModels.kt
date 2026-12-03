@@ -38,7 +38,7 @@ data class TodayEpisode(
 @Serializable
 data class TodayResponse(val today: TodayEpisode? = null)
 
-/** Built-in rehearsals from `GET /api/ios/scenarios`; the four bundled ones are the offline fallback. */
+/** Built-in rehearsals from the public catalog, with a bundled catalog for offline use. */
 @Serializable
 data class ScenarioCatalogResponse(val version: Int, val scenarios: List<PracticeScenario>) {
     /** Entries the app can practise: three filled-in steps and an id no learner or daily scenario uses. */

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="LingDaily 是一款英语口语自学 App。用生活场景练习真实对话，回顾练习并积累常用表达。">
+  <title>LingDaily · 英语口语练习</title>
+  <link rel="icon" href="./app-icon.png" type="image/png">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f6f7f2;
+      --ink: #26382f;
+      --muted: #58675d;
+      --accent: #365d4a;
+      --rule: #d8dfd3;
+      --sheet: #fffef9;
+      --tint: #e7eee4;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --paper: #18241e;
+        --ink: #eef3e9;
+        --muted: #b6c5b7;
+        --accent: #b1cbaa;
+        --rule: #425348;
+        --sheet: #202e26;
+        --tint: #2a3d32;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      width: min(66rem, calc(100% - 3rem));
+      margin: 0 auto;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.65;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      padding: 1.5rem 0;
+      border-bottom: 1px solid var(--rule);
+      font-weight: 720;
+    }
+    header img {
+      display: block;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: .55rem;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      align-items: center;
+      gap: clamp(1.75rem, 6vw, 5rem);
+      min-height: 66vh;
+      padding: clamp(3.25rem, 9vw, 7rem) 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(2.6rem, 7vw, 5.6rem);
+      line-height: 1.12;
+      letter-spacing: -.055em;
+    }
+    h1 span { display: block; color: var(--accent); }
+    .intro {
+      max-width: 32ch;
+      margin: 1.5rem 0 0;
+      color: var(--muted);
+      font-size: clamp(1rem, 2vw, 1.15rem);
+    }
+    figure {
+      margin: 0;
+      padding: clamp(1.15rem, 4vw, 2rem);
+      border: 1px solid var(--rule);
+      border-radius: 1.15rem;
+      background: var(--sheet);
+      box-shadow: 0 1rem 2.5rem rgb(22 41 30 / 8%);
+    }
+    figcaption {
+      margin-bottom: 1.25rem;
+      color: var(--accent);
+      font-size: .88rem;
+      font-weight: 700;
+    }
+    blockquote {
+      margin: .8rem 0;
+      padding: .8rem 1rem;
+      border: 1px solid var(--rule);
+      border-radius: .75rem;
+      font-size: 1rem;
+    }
+    blockquote:nth-of-type(2) { margin-left: 1rem; background: var(--tint); }
+    .translation { margin: 1.1rem 0 0; color: var(--muted); font-size: .88rem; }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: .75rem;
+      flex-wrap: wrap;
+      padding: 1rem 0 2rem;
+      border-top: 1px solid var(--rule);
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    footer a { color: var(--accent); text-underline-offset: .2em; }
+    @media (max-width: 46rem) {
+      main { grid-template-columns: 1fr; min-height: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="./app-icon.png" width="36" height="36" alt="">
+    <span>LingDaily</span>
+  </header>
+  <main>
+    <section aria-labelledby="title">
+      <h1 id="title">找个话题，<span>练练口语。</span></h1>
+      <p class="intro">LingDaily 是一款英语口语自学 App。从餐厅点单到工作面试，在生活场景里练习文字与语音对话，回顾练习并积累常用表达。</p>
+    </section>
+    <figure>
+      <figcaption>餐厅点单 · 对话示例</figcaption>
+      <blockquote lang="en">Hi! Do you have a reservation?</blockquote>
+      <blockquote lang="en">No, but could we get a table for two?</blockquote>
+      <p class="translation">没有预约，可以给我们一张两人桌吗？</p>
+    </figure>
+  </main>
+  <footer>
+    <span>LingDaily · iOS 和 Android</span>
+    <a href="https://apps.apple.com/cn/app/id6824758752">在 App Store 查看</a>
+  </footer>
+</body>
+</html>

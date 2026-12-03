@@ -36,7 +36,7 @@ struct PodcastListResponse: Decodable {
     let episodes: [TodayEpisode]
 }
 
-/// Built-in rehearsals from `GET /api/ios/scenarios` or bundled `ScenarioCatalog.json`.
+/// Built-in rehearsals from the public catalog or bundled `ScenarioCatalog.json`.
 struct ScenarioCatalogResponse: Decodable {
     let version: Int
     let scenarios: [PracticeScenario]

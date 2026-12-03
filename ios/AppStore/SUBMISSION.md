@@ -1,6 +1,18 @@
 # LingDaily App Store 发布记录
 
-## 2.0（构建 35）：2026-11-26
+## 2.0（构建 45）：2026-12-03
+
+**2026-12-03 22:50:17（Asia/Shanghai）本机签名 Release 归档（版本提交 `b17273e`）上传成功（`Upload succeeded`），取代从未送审的构建 35。App Store Connect 里的 2.0 商店版本（准备提交）需改选构建 45、填写更新说明并提交审核。**
+
+- 相比构建 35：接口设置只选一家服务商（文字和语音都用它），模型预填最新的、接口地址留空默认走东京中转，改动点「保存」才生效；「对方的声音」（八个音色，准备页可单场换，用实时语音模型试听）；练习结束的「零母语挑战」；Gemini 实时语音默认 `gemini-4-live`；OpenAI 实时语音的学习者字幕改用 `gpt-transcribe`（`gpt-4o-mini-transcribe` 2027-02-26 下线）；场景清单改从 `lingdaily.shiying.sh.cn/scenario-catalog.json` 刷新——该地址在等备案、目前返回 503，App 使用打包的清单（与线上 v5 相同，25 个场景）。
+- 服务端 `7b90141` 已于 2026-12-03 22:24 部署（送审前提已满足；本次无 schema 变更）。同日 Android 2.0（versionCode 11）已发布到 COS，`latest.json` 与公开 APK 的 SHA-256 已核对，签名证书与 1.7 相同。
+- 审核备注沿用 `ios/AppStore/REVIEW_NOTES.md`（实时语音预填已改为 gemini-4-live），仍需填入一个限额的审核专用 Gemini Key，审核结束后作废。
+- 验证：Swift 137 项（3 个联网测试跳过，0 失败）；Android 单测 89 项；全量 Vitest 489 通过 1 跳过；ESLint 零 warning；生产构建通过。gemini-4-live 的握手与开场（受约束 token、v1beta 直连、东京中转）和 `gpt-transcribe` 均用真实 Key 抽查通过。
+- 发布包核实为 `com.qcy.LingDaily` / `2.0` / `45`，最低 iOS 15，包含隐私清单与 `ScenarioCatalog.json`，`ITSAppUsesNonExemptEncryption=false`，不包含 `AIConnection.json`。
+- 未验证：真机上的实时语音（Gemini 4 Live、OpenAI GA Realtime）与「对方的声音」试听。
+- 归档及日志：`/tmp/LingDaily-2.0-45.xcarchive`、`/tmp/lingdaily-20-45-*.log`，不纳入 Git。
+
+## 2.0（构建 35，已上传、未送审，由构建 45 取代）：2026-11-26
 
 **2026-11-26 22:40:33（Asia/Shanghai）本机签名 Release 归档（版本提交 `822327e`）上传成功（`Upload succeeded`）。App Store Connect 里已有 2.0 商店版本（准备提交），尚未选择构建、填写更新说明和提交审核。1.9（构建 30）没有送审，由 2.0 取代。**
 
